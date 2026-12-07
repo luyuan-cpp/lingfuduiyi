@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Build < 4 MiB minigame initial boot bundle + remote CDN bundle manifest.
+
+Guarantees WeChat / Douyin / Kuaishou / QQ / Bilibili / Alipay / Poki / YouTube Playables
+first-package compliance while streaming full 6 boards, 121 card illustrations, and 30 FX
+atlases on demand from CDN / Addressables.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CLIENT_ART_DIR = ROOT / "client" / "Assets" / "Art"
+STREAMING_DIR = ROOT / "client" / "Assets" / "StreamingAssets"
+CDN_DIST_DIR = ROOT / "cdn-dist"
+
+MAX_BOOT_PACKAGE_BYTES = 4 * 1024 * 1024  # 4 MiB minigame hard cap
+
+# Minimal initial boot assets: core 9-slice Spring UI controls + compact logo + starter hero/boss avatars
+BOOT_ALLOW_PATHS = {
+    "ui/controls/nine_slice_borders.json",
+    "ui/controls/panel_main.png",
+    "ui/controls/panel_modal.png",
+    "ui/controls/panel_tooltip.png",
+    "ui/controls/title_plaque.png",
+    "ui/controls/button_primary--normal.png",
+    "ui/controls/button_primary--pressed.png",
+    "ui/controls/button_primary--disabled.png",
+    "ui/controls/button_primary--selected.png",
+    "ui/controls/button_secondary--normal.png",
+    "ui/controls/button_secondary--pressed.png",
+    "ui/controls/button_secondary--disabled.png",
+    "ui/controls/button_danger--normal.png",
+    "ui/controls/button_danger--pressed.png",
+    "ui/controls/tab_horizontal--normal.png",
+    "ui/controls/tab_horizontal--selected.png",
+    "ui/controls/input_field--normal.png",
+    "ui/controls/list_row--normal.png",
+    "branding/logo-compact.png",
+    "characters/hero-01/avatar-128.png",
+    "characters/hero-01/power.png",
+    "characters/hero-02/avatar-128.png",
+    "characters/hero-02/power.png",
+    "characters/hero-03/avatar-128.png",
+    "characters/hero-03/power.png",
+    "characters/enemy-01/avatar-128.png",
+    "cards/components/common-01.png",
+}
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def pack_group(rel: str) -> str:
+    if rel in BOOT_ALLOW_PATHS:
+        return "core-boot"
+    if rel.startswith(("boards/", "scenes/")):
+        return "remote-boards-scenes"
+    if rel.startswith("cards/"):
+        return "remote-cards-art"
+    if rel.startswith(("characters/", "fx/")):
+        return "remote-characters-fx"
+    return "remote-ui-extended"
+
+
+def main() -> None:
+    if not CLIENT_ART_DIR.exists():
+        raise SystemExit("Run tools/sync_art_to_unity.py first.")
+
+    STREAMING_DIR.mkdir(parents=True, exist_ok=True)
+    CDN_DIST_DIR.mkdir(parents=True, exist_ok=True)
+
+    groups: dict[str, list[Path]] = {}
+    for p in sorted(CLIENT_ART_DIR.rglob("*")):
+        if not p.is_file() or p.name == "art_sync_manifest.json" or p.suffix == ".meta":
+            continue
+        rel = p.relative_to(CLIENT_ART_DIR).as_posix()
+        groups.setdefault(pack_group(rel), []).append(p)
+
+    bundles = []
+    boot_bytes = 0
+    for grp, files in sorted(groups.items()):
+        zip_name = f"{grp}.zip"
+        zip_path = CDN_DIST_DIR / zip_name
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+            for fp in files:
+                zf.write(fp, fp.relative_to(CLIENT_ART_DIR).as_posix())
+        raw = zip_path.read_bytes()
+        sz = len(raw)
+        is_boot = grp == "core-boot"
+        if is_boot:
+            boot_bytes = sz
+        bundles.append({
+            "name": grp,
+            "zip_file": zip_name,
+            "bytes": sz,
+            "file_count": len(files),
+            "sha256": sha256_bytes(raw),
+            "is_boot_package": is_boot,
+        })
+
+    if boot_bytes <= 0 or boot_bytes > MAX_BOOT_PACKAGE_BYTES:
+        raise SystemExit(
+            f"BOOT PACKAGE VIOLATION: core-boot.zip is {boot_bytes / 1048576:.3f} MiB (limit 4.000 MiB)"
+        )
+
+    manifest = {
+        "schema": "lingfuduiyi.cdn-manifest.v1",
+        "boot_bytes": boot_bytes,
+        "boot_limit_bytes": MAX_BOOT_PACKAGE_BYTES,
+        "bundles": bundles,
+    }
+    (STREAMING_DIR / "cdn_manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"CDN_OK boot={boot_bytes / 1048576:.3f}MiB (<4MiB) bundles={len(bundles)}")
+    for b in bundles:
+        print(f"  - {b['name']:24s} {b['file_count']:4d} files  {b['bytes'] / 1048576:6.2f} MiB")
+
+
+if __name__ == "__main__":
+    main()

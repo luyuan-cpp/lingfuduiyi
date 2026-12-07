@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Curated lossless art sync from ./art submodule into ./client/Assets/Art.
+
+Strictly repository-relative paths so any cloned machine reproduces the exact Unity
+art tree without duplicating Git LFS binaries inside the client repo.
+Also emits flat JsonUtility-compatible Assets/Art/ui/controls/nine_slice_borders.json
+from art/ui/controls/manifest.json.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ART_DIR = ROOT / "art"
+CLIENT_ART_DIR = ROOT / "client" / "Assets" / "Art"
+
+SYNC_SUBDIRS = [
+    "ui/controls",
+    "ui/icons",
+    "ui/rank",
+    "ui/empty",
+    "branding",
+    "boards",
+    "scenes",
+    "packs",
+    "cards/art",
+    "cards/components",
+    "cards/atlases",
+    "characters",
+    "fx",
+]
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def copy_if_changed(src: Path, dst: Path) -> tuple[bool, int]:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    sz = src.stat().st_size
+    if dst.exists() and dst.stat().st_size == sz and sha256_file(src) == sha256_file(dst):
+        return False, sz
+    shutil.copy2(src, dst)
+    return True, sz
+
+
+def emit_nine_slice_borders() -> int:
+    src_manifest = ART_DIR / "ui" / "controls" / "manifest.json"
+    if not src_manifest.exists():
+        return 0
+    data = json.loads(src_manifest.read_text(encoding="utf-8"))
+    borders = []
+    seen = set()
+    for ctrl in data.get("controls", []):
+        for v in ctrl.get("variants", []):
+            if not v.get("nineSlice"):
+                continue
+            bp = v.get("borderLBRTPixels") or []
+            if len(bp) != 4:
+                continue
+            fname = Path(v["file"]).name
+            if fname in seen:
+                continue
+            seen.add(fname)
+            borders.append({
+                "file": fname,
+                "l": float(bp[0]),
+                "b": float(bp[1]),
+                "r": float(bp[2]),
+                "t": float(bp[3]),
+            })
+    out_path = CLIENT_ART_DIR / "ui" / "controls" / "nine_slice_borders.json"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps({"borders": borders}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return len(borders)
+
+
+def main() -> None:
+    if not ART_DIR.exists():
+        raise SystemExit(f"Missing art submodule: {ART_DIR}")
+    CLIENT_ART_DIR.mkdir(parents=True, exist_ok=True)
+
+    synced = []
+    copied = 0
+    total_bytes = 0
+
+    for sub in SYNC_SUBDIRS:
+        sdir = ART_DIR / sub
+        if not sdir.exists():
+            continue
+        for p in sorted(sdir.rglob("*")):
+            if not p.is_file():
+                continue
+            if p.suffix.lower() not in (".png", ".jpg", ".json"):
+                continue
+            rel = p.relative_to(ART_DIR).as_posix()
+            changed, sz = copy_if_changed(p, CLIENT_ART_DIR / rel)
+            if changed:
+                copied += 1
+            total_bytes += sz
+            synced.append({"path": rel, "bytes": sz, "sha256": sha256_file(CLIENT_ART_DIR / rel)})
+
+    ns_count = emit_nine_slice_borders()
+    manifest = {
+        "schema": "lingfuduiyi.unity-art-sync.v1",
+        "total_files": len(synced),
+        "copied_files": copied,
+        "total_bytes": total_bytes,
+        "total_mib": round(total_bytes / 1048576, 2),
+        "nine_slice_borders_count": ns_count,
+        "files": synced,
+    }
+    (CLIENT_ART_DIR / "art_sync_manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"SYNC_OK files={len(synced)} copied={copied} size={manifest['total_mib']}MiB nine_slice={ns_count}")
+
+
+if __name__ == "__main__":
+    main()

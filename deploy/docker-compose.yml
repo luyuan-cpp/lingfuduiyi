@@ -1,0 +1,34 @@
+services:
+  lf-battle:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.battle
+    environment:
+      LF_ENV: production
+      LF_BATTLE_ADDR: ":19400"
+      LF_SHARED_SECRET: "${LF_SHARED_SECRET:?Set 32+ char LF_SHARED_SECRET}"
+    ports:
+      - "19400:19400"
+    restart: unless-stopped
+
+  lf-lobby:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.platform
+    depends_on:
+      - lf-battle
+    environment:
+      LF_ENV: production
+      LF_LOBBY_ADDR: ":19380"
+      LF_BATTLE_INTERNAL_URL: "http://lf-battle:19400"
+      LF_BATTLE_PUBLIC_WS_URL: "${LF_PUBLIC_WS_URL:-wss://example.com}"
+      LF_SHARED_SECRET: "${LF_SHARED_SECRET:?Set 32+ char LF_SHARED_SECRET}"
+      LF_STATE_FILE: "/data/lf_lobby_state.json"
+    volumes:
+      - lf_lobby_data:/data
+    ports:
+      - "19380:19380"
+    restart: unless-stopped
+
+volumes:
+  lf_lobby_data:

@@ -1,0 +1,55 @@
+# 《灵符对弈》全栈交付与换电脑无缝接续清单 (`HANDOFF_PROGRESS.md`)
+
+> 更新时间：2026-12-07 · 所有仓库统一归属美术对应账号 **`luyuan-cpp`**。
+
+## 1. 仓库矩阵与远端核验 Commit SHA
+
+| 角色 | 仓库地址 | 可见性 | 分支 | 当前核验 Commit SHA |
+|---|---|---|---|---|
+| 主控仓 | `https://github.com/luyuan-cpp/lingfuduiyi` | Public | `main` | 随本次主控仓提交更新 |
+| 美术子模块 (`art/`) | `https://github.com/luyuan-cpp/lingfuduiyi-art` | **Private** | `main` | `ce605b92990513202ceb10ca2727763d62427b66` |
+| Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `d5d6180a4ae2d7e56309b472af8d14a4a9d08f6d` |
+| 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `0529efc9ceb043ff60326e2d9155e7823165e9e2` |
+| 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `13fcb6aaf4852f1ff9de8715c3a2025261b0d7c0` |
+
+- **美术源私库基线**：`luyuan-cpp/lingfu-duiyi-art-backup` 分支 `art/lingfu-duiyi` 提交 `bbcf454d1637d1060a124f9ce53f4f70bdee365d`（静态 772/772 全通过，动作 239/456 已封包目验，尚缺 217 套动作待 Codex 额度于美东 12 月 7 日 22:52:56 重置后补齐）。
+- **平台服上游基线**：`luyuan-cpp/xuanming-server-mmo` `main` 提交 `921f7e89ce37e5382bf6974b1b87fd76a054f088`（零修改任何上游文件）。
+
+## 2. 已完成并实机验证的功能项
+
+- [x] **Git LFS 瘦身与无损/高清核验**：`art/` 纳入全部 772 项静态验收成果（6 套棋盘 24 正式图层、6 幅场景+9 教学节点物件、121 张 HD 卡图与 39 张卡框/卡背/肖像、3 英雄与 6 首领肖像/技能图、81 项春节 UI 控件及 46 项精确九宫格边距、30 套透明 FX 图集、4 牌包、Clean Logo、开源中文字体及 3 英雄核心动作图集）；较 6,249.77 MiB 原始 `delivery/` 瘦身 **96.98%** 至 **188.57 MiB**（563 项正式运行文件，398 项核心 PNG 保持 SHA-256 零失真，513/513 Git LFS 对象 100% 推上远端，`git lfs status` 零残留）。
+- [x] **小游戏 `< 4 MiB` 首包与远端 CDN 分包**：`tools/sync_art_to_unity.py` 精选同步 452 项运行美术（124.86 MiB，自动生成 46 项九宫格配置）；`tools/build_cdn_bundles.py` 生成 **2.567 MiB**（2,691,777 B < 4 MiB 硬红线）首包与 5 个 CDN 分包清单 `client/Assets/StreamingAssets/cdn_manifest.json`。
+- [x] **平台服上游零侵入隔离（`server-platform/go/lf_lobby/`）**：零第三方依赖、零修改上游文件；内置 `fairplay.Validate()` 启动红线硬校验、全局 CORS 预检放行、Unity `JsonUtility` 扁平数组协议、121 张卡牌目录与 30 张牌组严格校验/粉尘合成、多端登录、版本化云存档（409 冲突保护）、按端分层良心商城（`receipt_id` 幂等、Steam 式 8.5 折系列补齐与防多扣校验、好友赠礼、房主共享 DLC）、永久免广告卡自动跳过、多卷永不过期游历通行证、4 周滚存灵玉蓄水池、5 周五行轮换与 10 季免费溢出徽章追忆、1–5 人弹性房号开黑与 2–4 人不可拆整队弹性补位匹配、全队春节视觉共鸣、HMAC-SHA256 建房/重连票据与 `room_id` 幂等结算、原子持久化（`LF_STATE_FILE` fsync+rename）与 `LF_ENV=production` 强密钥拦截；`go test -v ./...` 全绿。
+- [x] **独立 Go 1–5 人弹性多人实时卡牌战斗服（`server-battle/`）**：零第三方依赖、内置 RFC 6455 WebSocket + CORS、HMAC 签名建房与 3 次退避重试结算回调、断线重连并发安全（`trySend` + `closeOnce`）与空闲房间回收；完整支持 **1 人单刷秒开**、**1–5 人弹性秘境共斗（6 位道家首领按人数动态缩放血盾）**、**1v1 实时 PvP（含先 3 后 4+借气符与手牌隐私隔离，1 人开局自动配 AI 切磋）**、**2–5 人论道擂台桌**、第 2/4 回合秘境奇遇重随/跳过与春节同乐烟花；`go test -v ./...` 全绿。
+- [x] **Unity 7000 跨平台客户端实机批处理编译与自检全通**：3 大运行时底座 + `IPlatformService` + 主机手柄焦点预留 + UGUI `EventSystem` + 安全区 + WebGL/小游戏 `.jslib` WSS 桥接 + 线程安全 `ClientWebSocket` + 离线单人沙盒 + 主场景 5 个交互按钮完整接线；真实 `Unity.exe -batchmode` 退出码 **0**，绑定 **413** 张运行贴图、**46/46** 春节 UI 九宫格边框非零核验、**6/6** 棋盘图层、**121/121** 卡牌目录、**4/4** 平台适配器、0-P2W/0-抽卡守卫拦截、`JsonUtility` 往返与 `< 4 MiB` 首包全部 `ok: true`。
+- [x] **跨仓真实全栈生产模式 E2E 联调全通**：`python ./tools/e2e_fullstack_test.py` 在 `LF_ENV=production` 下启动真实编译双服，全部 9 阶段断言 `ALL_PASSED`（含弱密钥拒启、CORS、无签名 401、商业化全闭环、1 人单刷秒开 / 2 人原子整队+3 散人补位 5 人共斗+重连 / 1v1 PvP 真实 WebSocket 对局、进程重启原子持久化与重复结算幂等）。
+
+## 3. 换电脑一键接续步骤
+
+```powershell
+# 1) 克隆主控仓及全部子模块与 LFS 实图
+git clone --recurse-submodules https://github.com/luyuan-cpp/lingfuduiyi.git
+cd lingfuduiyi
+
+# 2) 配置 server-platform 的 upstream 上游同步远端
+pwsh ./tools/setup_remotes.ps1
+
+# 3) 同步运行美术并生成 < 4 MiB 小游戏首包与 CDN 分包清单
+python ./tools/sync_art_to_unity.py
+python ./tools/build_cdn_bundles.py
+
+# 4) 验证全栈真实 E2E（需 Go 1.24+ 与 Python 3.11+）
+python ./tools/e2e_fullstack_test.py
+
+# 5) 启动本地联调双服（:19400 战斗服 + :19380 平台服），再打开 Unity 7000 client/ 运行 LingfuMain.unity
+pwsh ./tools/dev_stack.ps1
+
+# 6) 生产 Linux 一键 Docker 启动（强制强密钥 + 持久化卷）
+LF_SHARED_SECRET="<32位以上随机密钥>" LF_PUBLIC_WS_URL="wss://your-domain" docker compose -f deploy/docker-compose.yml up -d --build
+```
+
+## 4. 后续接续待办
+
+- **剩余 217 套角色动作补齐（Codex 侧）**：待美东 **12 月 7 日 22:52:56** 生图额度重置并完成剩余 217 套动作验收后，拉取最新 `luyuan-cpp/lingfu-duiyi-art-backup` 并运行 `python ./tools/slim_art_from_backup.py --source <art-backup-dir>` 一键增量合入 `art/` 并推送。
+- **真机与多渠道 SDK 签收**：在 PC（Steam/WeGame）、移动/鸿蒙及微信/抖音小游戏真机环境核验包体、帧率与渠道正式支付/登录回调。
+- **后续新增 UI/美术作图规范**：优先调用本机多 Key 轮换脚本 `%LOCALAPPDATA%\DaoGameImageApi\Invoke-ImageApi.ps1`（锁定 `gpt-image-2.6-sunburst` + `max` 画质，汇报四项来源与 `.generation.json` 回执；全部 Key 失效时转交 Codex 仅作图切图）。

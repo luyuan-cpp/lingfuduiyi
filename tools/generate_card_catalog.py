@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""Generate deterministic 121-card, 3-hero, 6-boss, 6-board catalog from ./art.
+
+Writes identical single-source-of-truth definitions into:
+  - server-platform/go/lf_lobby/internal/fairplay/cards_data.go
+  - server-battle/internal/sim/cards_data.go
+  - client/Assets/StreamingAssets/cards_catalog.json
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+COLLECTION_JSON = ROOT / "art" / "cards" / "collection.json"
+
+HEROES = [
+    {
+        "id": "hero-01",
+        "name": "沈青岚",
+        "faction": "f01",
+        "faction_name": "剑修",
+        "title": "青竹御风剑修",
+        "max_hp": 30,
+        "hero_power_id": "hp_sword_slash",
+        "hero_power_name": "剑气斩",
+        "hero_power_cost": 2,
+        "hero_power_desc": "消耗2灵气：对敌方目标造成2点剑气伤害。",
+        "portrait_art": "characters/hero-01/avatar-512.png",
+        "power_art": "characters/hero-01/power.png",
+    },
+    {
+        "id": "hero-02",
+        "name": "苏小铃",
+        "faction": "f02",
+        "faction_name": "符师",
+        "title": "星纹传令符师",
+        "max_hp": 30,
+        "hero_power_id": "hp_talisman_draw",
+        "hero_power_name": "灵符引",
+        "hero_power_cost": 2,
+        "hero_power_desc": "消耗2灵气：造成1点灵符伤害并获得1点护甲，本回合抽1张牌。",
+        "portrait_art": "characters/hero-02/avatar-512.png",
+        "power_art": "characters/hero-02/power.png",
+    },
+    {
+        "id": "hero-03",
+        "name": "胡百草",
+        "faction": "f03",
+        "faction_name": "丹修",
+        "title": "青炉回春丹修",
+        "max_hp": 30,
+        "hero_power_id": "hp_alchemy_heal",
+        "hero_power_name": "回春丹",
+        "hero_power_cost": 2,
+        "hero_power_desc": "消耗2灵气：为己方英雄或全体队友恢复3点元气。",
+        "portrait_art": "characters/hero-03/avatar-512.png",
+        "power_art": "characters/hero-03/power.png",
+    },
+]
+
+BOSSES = [
+    {"id": "enemy-01", "name": "守门小道", "board_id": "board-01", "base_hp": 26, "hp_per_extra_player": 18, "base_atk": 2, "title": "天游道院试炼守门", "portrait_art": "characters/enemy-01/avatar-512.png"},
+    {"id": "enemy-02", "name": "竹影剑客", "board_id": "board-02", "base_hp": 32, "hp_per_extra_player": 22, "base_atk": 3, "title": "桃溪渡剑意试锋", "portrait_art": "characters/enemy-02/avatar-512.png"},
+    {"id": "enemy-03", "name": "云铃符师", "board_id": "board-03", "base_hp": 36, "hp_per_extra_player": 24, "base_atk": 3, "title": "竹海丹房符阵考官", "portrait_art": "characters/enemy-03/avatar-512.png"},
+    {"id": "enemy-04", "name": "赤炉药翁", "board_id": "board-04", "base_hp": 40, "hp_per_extra_player": 26, "base_atk": 4, "title": "云台雷阁丹火宗师", "portrait_art": "characters/enemy-04/avatar-512.png"},
+    {"id": "enemy-05", "name": "雷台守将", "board_id": "board-05", "base_hp": 46, "hp_per_extra_player": 30, "base_atk": 4, "title": "霜松剑坪天雷护法", "portrait_art": "characters/enemy-05/avatar-512.png"},
+    {"id": "enemy-06", "name": "星坛掌教", "board_id": "board-06", "base_hp": 54, "hp_per_extra_player": 34, "base_atk": 5, "title": "太虚星坛绝顶宗主", "portrait_art": "characters/enemy-06/avatar-512.png"},
+]
+
+BOARDS = [
+    {"id": "board-01", "name": "天游道院", "dlc_id": "", "theme": "default"},
+    {"id": "board-02", "name": "桃溪渡", "dlc_id": "", "theme": "default"},
+    {"id": "board-03", "name": "竹海丹房", "dlc_id": "", "theme": "default"},
+    {"id": "board-04", "name": "云台雷阁", "dlc_id": "", "theme": "default"},
+    {"id": "board-05", "name": "霜松剑坪", "dlc_id": "dlc_spring_jade_realm", "theme": "spring_jade"},
+    {"id": "board-06", "name": "太虚星坛", "dlc_id": "dlc_star_altar_chronicles", "theme": "star_altar"},
+]
+
+
+def parse_index(cid: str) -> int:
+    m = re.search(r"(\d+)$", cid)
+    return int(m.group(1)) if m else 1
+
+
+def build_cards() -> list[dict]:
+    raw = json.loads(COLLECTION_JSON.read_text(encoding="utf-8"))
+    out = []
+    for entry in raw["cards"]:
+        cid = entry["id"]
+        name = entry["name"]
+        faction = entry["faction"]
+        ctype = entry["type"]
+        collectible = bool(entry["collectible"])
+        idx = parse_index(cid)
+
+        # Deterministic balanced stats & Daoist effects per card role
+        rarity = "common"
+        cost = 1
+        attack = 0
+        health = 0
+        durability = 0
+        effect = "none"
+        effect_value = 0
+        taunt = False
+        rush = False
+        summon_token = ""
+
+        if cid == "system-compensation-01":
+            rarity = "system"
+            cost = 0
+            effect = "temp_mana"
+            effect_value = 1
+        elif faction == "token":
+            rarity = "token"
+            cost = max(1, min(4, (idx + 1) // 3))
+            attack = 1 + (idx % 3)
+            health = 1 + ((idx + 1) % 3)
+            taunt = idx in (2, 9)
+        elif ctype == "minion":
+            if faction == "neutral":
+                cost = min(8, 1 + (idx - 1) * 7 // 17)
+                rarity = "legendary" if idx >= 17 else ("rare" if idx >= 11 else "common")
+            else:
+                cost = min(8, 1 + (idx - 1) * 7 // 13)
+                rarity = "legendary" if idx >= 13 else ("rare" if idx >= 9 else "common")
+            attack = max(1, cost + (1 if faction == "f01" else 0) - (1 if idx % 4 == 0 else 0))
+            health = max(1, cost + 1 + (1 if faction == "f03" else 0))
+            taunt = idx in (3, 8, 9, 15)
+            rush = (faction == "f01" and idx in (2, 4, 6, 13))
+            if idx % 5 == 0:
+                effect = "battlecry_draw"
+                effect_value = 1
+            elif faction == "f03" and idx % 3 == 0:
+                effect = "battlecry_heal"
+                effect_value = 2 + cost // 3
+            elif faction == "f02" and idx % 3 == 1:
+                effect = "battlecry_damage"
+                effect_value = 1 + cost // 4
+            elif idx in (7, 14):
+                effect = "battlecry_summon"
+                summon_token = f"token-{((idx - 1) % 12) + 1:02d}"
+                effect_value = 1
+        elif ctype == "spell":
+            cost = min(7, 1 + (idx - 1) * 6 // (11 if faction == "neutral" else 7))
+            rarity = "rare" if idx >= 6 else "common"
+            if faction == "f01":
+                if idx in (4, 5):
+                    effect = "armor_and_draw"
+                    effect_value = 2 + cost
+                else:
+                    effect = "damage"
+                    effect_value = 2 + cost
+            elif faction == "f02":
+                if idx in (2, 4):
+                    effect = "armor_and_draw"
+                    effect_value = 2 + cost
+                elif idx == 5:
+                    effect = "draw"
+                    effect_value = 2
+                elif idx == 7:
+                    effect = "aoe_damage"
+                    effect_value = 3
+                else:
+                    effect = "damage"
+                    effect_value = 2 + cost
+            elif faction == "f03":
+                if idx in (4, 7):
+                    effect = "damage"
+                    effect_value = 2 + cost
+                else:
+                    effect = "heal_team"
+                    effect_value = 3 + cost
+            else:
+                if idx % 3 == 0:
+                    effect = "draw"
+                    effect_value = 2 if cost >= 3 else 1
+                elif idx % 3 == 1:
+                    effect = "heal_team"
+                    effect_value = 2 + cost
+                else:
+                    effect = "damage"
+                    effect_value = 1 + cost
+        elif ctype == "relic":
+            cost = min(6, 2 + idx)
+            rarity = "rare" if idx >= 2 else "common"
+            attack = 2 + (idx % 3)
+            durability = 2 + ((idx + 1) % 2)
+            effect = "equip_relic"
+            effect_value = attack
+
+        out.append({
+            "id": cid,
+            "name": name,
+            "faction": faction,
+            "type": ctype,
+            "rarity": rarity,
+            "collectible": collectible,
+            "cost": cost,
+            "attack": attack,
+            "health": health,
+            "durability": durability,
+            "taunt": taunt,
+            "rush": rush,
+            "effect": effect,
+            "effect_value": effect_value,
+            "summon_token": summon_token,
+            "art_path": f"cards/art/{cid}.jpg",
+            "max_copies": 1 if rarity == "legendary" else (2 if collectible else 0),
+            "combat_bonus": 0,  # Hard zero-P2W invariant
+        })
+    return out
+
+
+def build_starter_decks(cards: list[dict]) -> dict[str, list[str]]:
+    by_faction: dict[str, list[dict]] = {}
+    for c in cards:
+        if c["collectible"]:
+            by_faction.setdefault(c["faction"], []).append(c)
+    decks: dict[str, list[str]] = {}
+    for f in ("f01", "f02", "f03"):
+        deck: list[str] = []
+        # Pick 10 non-legendary class cards x2 (20) + 1 legendary class card (1) + 4 neutral x2 (8) + 1 neutral (1) = 30
+        non_leg = [c for c in by_faction[f] if c["rarity"] != "legendary"]
+        leg = [c for c in by_faction[f] if c["rarity"] == "legendary"]
+        for c in non_leg[:10]:
+            deck.extend([c["id"], c["id"]])
+        deck.append(leg[0]["id"])
+        neut_non_leg = [c for c in by_faction["neutral"] if c["rarity"] != "legendary"]
+        for c in neut_non_leg[:4]:
+            deck.extend([c["id"], c["id"]])
+        deck.append(neut_non_leg[4]["id"])
+        assert len(deck) == 30, f"Starter deck {f} has {len(deck)} cards"
+        decks[f] = deck
+    return decks
+
+
+def go_literal_str(s: str) -> str:
+    return json.dumps(s, ensure_ascii=False)
+
+
+def render_go_file(pkg: str, cards: list[dict], starter_decks: dict[str, list[str]]) -> str:
+    lines = [
+        f"package {pkg}",
+        "",
+        "// Code generated by tools/generate_card_catalog.py from art/cards/collection.json; DO NOT EDIT.",
+        "",
+        "type CardDef struct {",
+        '\tID          string `json:"id"`',
+        '\tName        string `json:"name"`',
+        '\tFaction     string `json:"faction"`',
+        '\tType        string `json:"type"`',
+        '\tRarity      string `json:"rarity"`',
+        '\tCollectible bool   `json:"collectible"`',
+        '\tCost        int    `json:"cost"`',
+        '\tAttack      int    `json:"attack"`',
+        '\tHealth      int    `json:"health"`',
+        '\tDurability  int    `json:"durability"`',
+        '\tTaunt       bool   `json:"taunt"`',
+        '\tRush        bool   `json:"rush"`',
+        '\tEffect      string `json:"effect"`',
+        '\tEffectValue int    `json:"effect_value"`',
+        '\tSummonToken string `json:"summon_token"`',
+        '\tArtPath     string `json:"art_path"`',
+        '\tMaxCopies   int    `json:"max_copies"`',
+        '\tCombatBonus int    `json:"combat_bonus"`',
+        "}",
+        "",
+        "type HeroDef struct {",
+        '\tID            string `json:"id"`',
+        '\tName          string `json:"name"`',
+        '\tFaction       string `json:"faction"`',
+        '\tFactionName   string `json:"faction_name"`',
+        '\tTitle         string `json:"title"`',
+        '\tMaxHP         int    `json:"max_hp"`',
+        '\tHeroPowerID   string `json:"hero_power_id"`',
+        '\tHeroPowerName string `json:"hero_power_name"`',
+        '\tHeroPowerCost int    `json:"hero_power_cost"`',
+        '\tHeroPowerDesc string `json:"hero_power_desc"`',
+        '\tPortraitArt   string `json:"portrait_art"`',
+        '\tPowerArt      string `json:"power_art"`',
+        "}",
+        "",
+        "type BossDef struct {",
+        '\tID               string `json:"id"`',
+        '\tName             string `json:"name"`',
+        '\tBoardID          string `json:"board_id"`',
+        '\tBaseHP           int    `json:"base_hp"`',
+        '\tHPPerExtraPlayer int    `json:"hp_per_extra_player"`',
+        '\tBaseAtk          int    `json:"base_atk"`',
+        '\tTitle            string `json:"title"`',
+        '\tPortraitArt      string `json:"portrait_art"`',
+        "}",
+        "",
+        "type BoardDef struct {",
+        '\tID    string `json:"id"`',
+        '\tName  string `json:"name"`',
+        '\tDLCID string `json:"dlc_id"`',
+        '\tTheme string `json:"theme"`',
+        "}",
+        "",
+        "var AllHeroes = []HeroDef{",
+    ]
+    for h in HEROES:
+        lines.append(
+            f'\t{{ID: {go_literal_str(h["id"])}, Name: {go_literal_str(h["name"])}, Faction: {go_literal_str(h["faction"])}, '
+            f'FactionName: {go_literal_str(h["faction_name"])}, Title: {go_literal_str(h["title"])}, MaxHP: {h["max_hp"]}, '
+            f'HeroPowerID: {go_literal_str(h["hero_power_id"])}, HeroPowerName: {go_literal_str(h["hero_power_name"])}, '
+            f'HeroPowerCost: {h["hero_power_cost"]}, HeroPowerDesc: {go_literal_str(h["hero_power_desc"])}, '
+            f'PortraitArt: {go_literal_str(h["portrait_art"])}, PowerArt: {go_literal_str(h["power_art"])}}},'
+        )
+    lines.append("}")
+    lines.append("")
+    lines.append("var AllBosses = []BossDef{")
+    for b in BOSSES:
+        lines.append(
+            f'\t{{ID: {go_literal_str(b["id"])}, Name: {go_literal_str(b["name"])}, BoardID: {go_literal_str(b["board_id"])}, '
+            f'BaseHP: {b["base_hp"]}, HPPerExtraPlayer: {b["hp_per_extra_player"]}, BaseAtk: {b["base_atk"]}, '
+            f'Title: {go_literal_str(b["title"])}, PortraitArt: {go_literal_str(b["portrait_art"])}}},'
+        )
+    lines.append("}")
+    lines.append("")
+    lines.append("var AllBoards = []BoardDef{")
+    for bd in BOARDS:
+        lines.append(
+            f'\t{{ID: {go_literal_str(bd["id"])}, Name: {go_literal_str(bd["name"])}, DLCID: {go_literal_str(bd["dlc_id"])}, Theme: {go_literal_str(bd["theme"])}}},'
+        )
+    lines.append("}")
+    lines.append("")
+    lines.append("var AllCards = []CardDef{")
+    for c in cards:
+        lines.append(
+            f'\t{{ID: {go_literal_str(c["id"])}, Name: {go_literal_str(c["name"])}, Faction: {go_literal_str(c["faction"])}, '
+            f'Type: {go_literal_str(c["type"])}, Rarity: {go_literal_str(c["rarity"])}, Collectible: {str(c["collectible"]).lower()}, '
+            f'Cost: {c["cost"]}, Attack: {c["attack"]}, Health: {c["health"]}, Durability: {c["durability"]}, '
+            f'Taunt: {str(c["taunt"]).lower()}, Rush: {str(c["rush"]).lower()}, Effect: {go_literal_str(c["effect"])}, '
+            f'EffectValue: {c["effect_value"]}, SummonToken: {go_literal_str(c["summon_token"])}, ArtPath: {go_literal_str(c["art_path"])}, '
+            f'MaxCopies: {c["max_copies"]}, CombatBonus: 0}},'
+        )
+    lines.append("}")
+    lines.append("")
+    lines.append("var StarterDecks = map[string][]string{")
+    for f, ids in starter_decks.items():
+        joined = ", ".join(go_literal_str(x) for x in ids)
+        lines.append(f'\t{go_literal_str(f)}: {{{joined}}},')
+    lines.append("}")
+    lines.append("")
+    lines.append("var CardByID = func() map[string]CardDef {")
+    lines.append("\tm := make(map[string]CardDef, len(AllCards))")
+    lines.append("\tfor _, c := range AllCards { m[c.ID] = c }")
+    lines.append("\treturn m")
+    lines.append("}()")
+    lines.append("")
+    lines.append("var HeroByID = func() map[string]HeroDef {")
+    lines.append("\tm := make(map[string]HeroDef, len(AllHeroes))")
+    lines.append("\tfor _, h := range AllHeroes { m[h.ID] = h }")
+    lines.append("\treturn m")
+    lines.append("}()")
+    lines.append("")
+    lines.append("var BossByID = func() map[string]BossDef {")
+    lines.append("\tm := make(map[string]BossDef, len(AllBosses))")
+    lines.append("\tfor _, b := range AllBosses { m[b.ID] = b }")
+    lines.append("\treturn m")
+    lines.append("}()")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    cards = build_cards()
+    assert len(cards) == 121, f"Expected 121 cards, got {len(cards)}"
+    starter_decks = build_starter_decks(cards)
+
+    targets = [
+        (ROOT / "server-platform" / "go" / "lf_lobby" / "internal" / "fairplay" / "cards_data.go", "fairplay"),
+        (ROOT / "server-battle" / "internal" / "sim" / "cards_data.go", "sim"),
+    ]
+    for path, pkg in targets:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(render_go_file(pkg, cards, starter_decks), encoding="utf-8")
+
+    unity_json = ROOT / "client" / "Assets" / "StreamingAssets" / "cards_catalog.json"
+    unity_json.parent.mkdir(parents=True, exist_ok=True)
+    # Unity JsonUtility-friendly flat arrays (no dynamic dictionary keys)
+    starter_list = [{"faction": f, "card_ids": ids} for f, ids in starter_decks.items()]
+    payload = {
+        "schema": "lingfuduiyi.catalog.v1",
+        "total_cards": len(cards),
+        "heroes": HEROES,
+        "bosses": BOSSES,
+        "boards": BOARDS,
+        "cards": cards,
+        "starter_decks": starter_list,
+    }
+    unity_json.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"CATALOG_OK cards={len(cards)} heroes={len(HEROES)} bosses={len(BOSSES)} boards={len(BOARDS)}")
+
+
+if __name__ == "__main__":
+    main()

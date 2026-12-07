@@ -1,0 +1,16 @@
+[submodule "art"]
+	path = art
+	url = ../lingfuduiyi-art.git
+	branch = main
+[submodule "client"]
+	path = client
+	url = ../lingfuduiyi-client.git
+	branch = main
+[submodule "server-platform"]
+	path = server-platform
+	url = ../lingfuduiyi-server-platform.git
+	branch = main
+[submodule "server-battle"]
+	path = server-battle
+	url = ../lingfuduiyi-server-battle.git
+	branch = main
