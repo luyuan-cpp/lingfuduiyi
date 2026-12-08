@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generate deterministic 121-card, 3-hero, 6-boss, 6-board catalog from ./art.
+"""Generate deterministic 121-card, 3-hero, 6-boss, 6-board catalog with Daoist lore & voice lines.
 
-Writes identical single-source-of-truth definitions into:
+Writes single-source-of-truth definitions into:
   - server-platform/go/lf_lobby/internal/fairplay/cards_data.go
   - server-battle/internal/sim/cards_data.go
   - client/Assets/StreamingAssets/cards_catalog.json
@@ -30,6 +30,8 @@ HEROES = [
         "hero_power_desc": "消耗2灵气：对敌方目标造成2点剑气伤害。",
         "portrait_art": "characters/hero-01/avatar-512.png",
         "power_art": "characters/hero-01/power.png",
+        "lore": "霜松剑坪最年轻的执剑师兄，总爱在竹影下听风练剑，输了棋也会笑称下次再来。",
+        "voice_line": "“风起竹动，请道友赐教！”",
     },
     {
         "id": "hero-02",
@@ -44,6 +46,8 @@ HEROES = [
         "hero_power_desc": "消耗2灵气：造成1点灵符伤害并获得1点护甲，本回合抽1张牌。",
         "portrait_art": "characters/hero-02/avatar-512.png",
         "power_art": "characters/hero-02/power.png",
+        "lore": "腰挂铜铃、袖藏朱砂笔的符阵奇才，闲时爱用纸鹤给山门同门捎带热汤圆。",
+        "voice_line": "“铃响符成，这一招你可得看仔细啦！”",
     },
     {
         "id": "hero-03",
@@ -58,16 +62,18 @@ HEROES = [
         "hero_power_desc": "消耗2灵气：为己方英雄或全体队友恢复3点元气。",
         "portrait_art": "characters/hero-03/avatar-512.png",
         "power_art": "characters/hero-03/power.png",
+        "lore": "竹海丹房白眉长老，炉火三十年不断，逢人便塞一颗温补回春丸。",
+        "voice_line": "“莫急莫慌，先饮这盏回春露再论胜负。”",
     },
 ]
 
 BOSSES = [
-    {"id": "enemy-01", "name": "守门小道", "board_id": "board-01", "base_hp": 26, "hp_per_extra_player": 18, "base_atk": 2, "title": "天游道院试炼守门", "portrait_art": "characters/enemy-01/avatar-512.png"},
-    {"id": "enemy-02", "name": "竹影剑客", "board_id": "board-02", "base_hp": 32, "hp_per_extra_player": 22, "base_atk": 3, "title": "桃溪渡剑意试锋", "portrait_art": "characters/enemy-02/avatar-512.png"},
-    {"id": "enemy-03", "name": "云铃符师", "board_id": "board-03", "base_hp": 36, "hp_per_extra_player": 24, "base_atk": 3, "title": "竹海丹房符阵考官", "portrait_art": "characters/enemy-03/avatar-512.png"},
-    {"id": "enemy-04", "name": "赤炉药翁", "board_id": "board-04", "base_hp": 40, "hp_per_extra_player": 26, "base_atk": 4, "title": "云台雷阁丹火宗师", "portrait_art": "characters/enemy-04/avatar-512.png"},
-    {"id": "enemy-05", "name": "雷台守将", "board_id": "board-05", "base_hp": 46, "hp_per_extra_player": 30, "base_atk": 4, "title": "霜松剑坪天雷护法", "portrait_art": "characters/enemy-05/avatar-512.png"},
-    {"id": "enemy-06", "name": "星坛掌教", "board_id": "board-06", "base_hp": 54, "hp_per_extra_player": 34, "base_atk": 5, "title": "太虚星坛绝顶宗主", "portrait_art": "characters/enemy-06/avatar-512.png"},
+    {"id": "enemy-01", "name": "守门小道", "board_id": "board-01", "base_hp": 26, "hp_per_extra_player": 18, "base_atk": 2, "title": "天游道院试炼守门", "portrait_art": "characters/enemy-01/avatar-512.png", "lore": "天游道院清晨扫阶的小道童，对每位入山访客都要考校三招。", "voice_line": "“道友留步，过了我这关才算入门！”"},
+    {"id": "enemy-02", "name": "竹影剑客", "board_id": "board-02", "base_hp": 32, "hp_per_extra_player": 22, "base_atk": 3, "title": "桃溪渡剑意试锋", "portrait_art": "characters/enemy-02/avatar-512.png", "lore": "常年独坐桃溪竹筏，以竹枝为剑，专破华而不实的招式。", "voice_line": "“剑势将起，诸位可曾架好守势？”"},
+    {"id": "enemy-03", "name": "云铃符师", "board_id": "board-03", "base_hp": 36, "hp_per_extra_player": 24, "base_atk": 3, "title": "竹海丹房符阵考官", "portrait_art": "characters/enemy-03/avatar-512.png", "lore": "善布五行困阵，尤喜出题考验多人协力破盾的默契。", "voice_line": "“云铃三响，阵眼已现，合力破之！”"},
+    {"id": "enemy-04", "name": "赤炉药翁", "board_id": "board-04", "base_hp": 40, "hp_per_extra_player": 26, "base_atk": 4, "title": "云台雷阁丹火宗师", "portrait_art": "characters/enemy-04/avatar-512.png", "lore": "丹火与雷法双修的倔脾气长老，最欣赏临危不乱的配合。", "voice_line": "“炉火正旺，且看你们能否扛住这记重劈！”"},
+    {"id": "enemy-05", "name": "雷台守将", "board_id": "board-05", "base_hp": 46, "hp_per_extra_player": 30, "base_atk": 4, "title": "霜松剑坪天雷护法", "portrait_art": "characters/enemy-05/avatar-512.png", "lore": "镇守霜松剑坪的雷甲大将，出招前必亮明雷印，公平堂堂。", "voice_line": "“天雷已点名，护阵还是强攻，请自择！”"},
+    {"id": "enemy-06", "name": "星坛掌教", "board_id": "board-06", "base_hp": 54, "hp_per_extra_player": 34, "base_atk": 5, "title": "太虚星坛绝顶宗主", "portrait_art": "characters/enemy-06/avatar-512.png", "lore": "立于太虚星坛观星论道，每逢新春便设局与天下道友切磋。", "voice_line": "“星斗移位，同心破局者方见真章。”"},
 ]
 
 BOARDS = [
@@ -78,6 +84,25 @@ BOARDS = [
     {"id": "board-05", "name": "霜松剑坪", "dlc_id": "dlc_spring_jade_realm", "theme": "spring_jade"},
     {"id": "board-06", "name": "太虚星坛", "dlc_id": "dlc_star_altar_chronicles", "theme": "star_altar"},
 ]
+
+FACTION_FLAVOR = {
+    "f01": ("霜松剑坪门下", "剑锋所指，清风先至。"),
+    "f02": ("云台符阁传人", "朱砂落纸，灵韵立生。"),
+    "f03": ("竹海丹房一脉", "温火炼药，济世回春。"),
+    "neutral": ("山间游历奇客", "偶遇牌桌，顺手助阵。"),
+    "token": ("符阵召来灵影", "随召即现，护主不辞。"),
+}
+
+SPECIAL_LORE = {
+    "collectible-f01-minion-01": ("总把木剑背得歪歪扭扭的小剑童，听风就能辨出对手下张牌的路数。", "“师兄看好了，风从左边来！”"),
+    "collectible-f01-minion-14": ("一剑问心不问胜负，常在腊月扫雪煮茶待客。", "“心定，则万剑皆归于一。”"),
+    "collectible-f02-minion-13": ("戴圆金眼镜的天书守卷人，每一局精彩拆招都会记进竹简。", "“此招甚妙，容我记上一笔！”"),
+    "collectible-f02-minion-14": ("紫府符宗执掌玉印，落印之处百邪退散。", "“玉印镇坛，万符听令！”"),
+    "collectible-f02-spell-06": ("借用玄镜映法之理，化敌之术为己用，乃符师最令对手头疼的奇招。", "“借你一招，原样奉还！”"),
+    "collectible-f03-minion-11": ("腰悬大葫芦的醉仙，逢年过节必给全桌道友添酒助兴。", "“先干一杯，血条交给我兜底！”"),
+    "collectible-f03-spell-08": ("九转回生印，令己方全员焕发生机并留存护身回生之力。", "“九转归元，生生不息！”"),
+    "system-compensation-01": ("后手道友专享的借气灵符，零耗即引一缕天地灵气抢占先机。", "“借得清风一缕，先手何惧！”"),
+}
 
 
 def parse_index(cid: str) -> int:
@@ -96,7 +121,6 @@ def build_cards() -> list[dict]:
         collectible = bool(entry["collectible"])
         idx = parse_index(cid)
 
-        # Deterministic balanced stats & Daoist effects per card role
         rarity = "common"
         cost = 1
         attack = 0
@@ -146,7 +170,19 @@ def build_cards() -> list[dict]:
         elif ctype == "spell":
             cost = min(7, 1 + (idx - 1) * 6 // (11 if faction == "neutral" else 7))
             rarity = "rare" if idx >= 6 else "common"
-            if faction == "f01":
+            if cid == "collectible-f02-spell-06":
+                # Borrowed from xuanming A41 玄镜映法: copy last non-boss spell effect!
+                effect = "copy_last_spell"
+                effect_value = 3
+            elif cid == "collectible-f03-spell-08":
+                # Borrowed from xuanming A26 生生不息: team heal + rebirth armor blessing
+                effect = "rebirth_blessing"
+                effect_value = 5
+            elif cid == "collectible-f02-spell-03":
+                # Borrowed from xuanming A35 断脉: shield shatter & suppress boss heal
+                effect = "shield_break"
+                effect_value = 4
+            elif faction == "f01":
                 if idx in (4, 5):
                     effect = "armor_and_draw"
                     effect_value = 2 + cost
@@ -191,6 +227,14 @@ def build_cards() -> list[dict]:
             effect = "equip_relic"
             effect_value = attack
 
+        if cid in SPECIAL_LORE:
+            lore, voice = SPECIAL_LORE[cid]
+        else:
+            origin, motto = FACTION_FLAVOR.get(faction, ("天游道院旧录", "随缘入局，点到为止。"))
+            kind_cn = {"minion": "灵侍", "spell": "灵符法术", "relic": "随身法器"}.get(ctype, "灵符")
+            lore = f"{origin}所藏{kind_cn}「{name}」，{motto}"
+            voice = f"“{name}在此，请道友接招！”"
+
         out.append({
             "id": cid,
             "name": name,
@@ -208,8 +252,10 @@ def build_cards() -> list[dict]:
             "effect_value": effect_value,
             "summon_token": summon_token,
             "art_path": f"cards/art/{cid}.jpg",
+            "lore": lore,
+            "voice_line": voice,
             "max_copies": 1 if rarity == "legendary" else (2 if collectible else 0),
-            "combat_bonus": 0,  # Hard zero-P2W invariant
+            "combat_bonus": 0,
         })
     return out
 
@@ -222,7 +268,6 @@ def build_starter_decks(cards: list[dict]) -> dict[str, list[str]]:
     decks: dict[str, list[str]] = {}
     for f in ("f01", "f02", "f03"):
         deck: list[str] = []
-        # Pick 10 non-legendary class cards x2 (20) + 1 legendary class card (1) + 4 neutral x2 (8) + 1 neutral (1) = 30
         non_leg = [c for c in by_faction[f] if c["rarity"] != "legendary"]
         leg = [c for c in by_faction[f] if c["rarity"] == "legendary"]
         for c in non_leg[:10]:
@@ -232,7 +277,7 @@ def build_starter_decks(cards: list[dict]) -> dict[str, list[str]]:
         for c in neut_non_leg[:4]:
             deck.extend([c["id"], c["id"]])
         deck.append(neut_non_leg[4]["id"])
-        assert len(deck) == 30, f"Starter deck {f} has {len(deck)} cards"
+        assert len(deck) == 30
         decks[f] = deck
     return decks
 
@@ -264,6 +309,8 @@ def render_go_file(pkg: str, cards: list[dict], starter_decks: dict[str, list[st
         '\tEffectValue int    `json:"effect_value"`',
         '\tSummonToken string `json:"summon_token"`',
         '\tArtPath     string `json:"art_path"`',
+        '\tLore        string `json:"lore"`',
+        '\tVoiceLine   string `json:"voice_line"`',
         '\tMaxCopies   int    `json:"max_copies"`',
         '\tCombatBonus int    `json:"combat_bonus"`',
         "}",
@@ -281,6 +328,8 @@ def render_go_file(pkg: str, cards: list[dict], starter_decks: dict[str, list[st
         '\tHeroPowerDesc string `json:"hero_power_desc"`',
         '\tPortraitArt   string `json:"portrait_art"`',
         '\tPowerArt      string `json:"power_art"`',
+        '\tLore          string `json:"lore"`',
+        '\tVoiceLine     string `json:"voice_line"`',
         "}",
         "",
         "type BossDef struct {",
@@ -292,6 +341,8 @@ def render_go_file(pkg: str, cards: list[dict], starter_decks: dict[str, list[st
         '\tBaseAtk          int    `json:"base_atk"`',
         '\tTitle            string `json:"title"`',
         '\tPortraitArt      string `json:"portrait_art"`',
+        '\tLore             string `json:"lore"`',
+        '\tVoiceLine        string `json:"voice_line"`',
         "}",
         "",
         "type BoardDef struct {",
@@ -309,7 +360,8 @@ def render_go_file(pkg: str, cards: list[dict], starter_decks: dict[str, list[st
             f'FactionName: {go_literal_str(h["faction_name"])}, Title: {go_literal_str(h["title"])}, MaxHP: {h["max_hp"]}, '
             f'HeroPowerID: {go_literal_str(h["hero_power_id"])}, HeroPowerName: {go_literal_str(h["hero_power_name"])}, '
             f'HeroPowerCost: {h["hero_power_cost"]}, HeroPowerDesc: {go_literal_str(h["hero_power_desc"])}, '
-            f'PortraitArt: {go_literal_str(h["portrait_art"])}, PowerArt: {go_literal_str(h["power_art"])}}},'
+            f'PortraitArt: {go_literal_str(h["portrait_art"])}, PowerArt: {go_literal_str(h["power_art"])}, '
+            f'Lore: {go_literal_str(h["lore"])}, VoiceLine: {go_literal_str(h["voice_line"])}}},'
         )
     lines.append("}")
     lines.append("")
@@ -318,7 +370,8 @@ def render_go_file(pkg: str, cards: list[dict], starter_decks: dict[str, list[st
         lines.append(
             f'\t{{ID: {go_literal_str(b["id"])}, Name: {go_literal_str(b["name"])}, BoardID: {go_literal_str(b["board_id"])}, '
             f'BaseHP: {b["base_hp"]}, HPPerExtraPlayer: {b["hp_per_extra_player"]}, BaseAtk: {b["base_atk"]}, '
-            f'Title: {go_literal_str(b["title"])}, PortraitArt: {go_literal_str(b["portrait_art"])}}},'
+            f'Title: {go_literal_str(b["title"])}, PortraitArt: {go_literal_str(b["portrait_art"])}, '
+            f'Lore: {go_literal_str(b["lore"])}, VoiceLine: {go_literal_str(b["voice_line"])}}},'
         )
     lines.append("}")
     lines.append("")
@@ -337,6 +390,7 @@ def render_go_file(pkg: str, cards: list[dict], starter_decks: dict[str, list[st
             f'Cost: {c["cost"]}, Attack: {c["attack"]}, Health: {c["health"]}, Durability: {c["durability"]}, '
             f'Taunt: {str(c["taunt"]).lower()}, Rush: {str(c["rush"]).lower()}, Effect: {go_literal_str(c["effect"])}, '
             f'EffectValue: {c["effect_value"]}, SummonToken: {go_literal_str(c["summon_token"])}, ArtPath: {go_literal_str(c["art_path"])}, '
+            f'Lore: {go_literal_str(c["lore"])}, VoiceLine: {go_literal_str(c["voice_line"])}, '
             f'MaxCopies: {c["max_copies"]}, CombatBonus: 0}},'
         )
     lines.append("}")
@@ -370,7 +424,7 @@ def render_go_file(pkg: str, cards: list[dict], starter_decks: dict[str, list[st
 
 def main() -> None:
     cards = build_cards()
-    assert len(cards) == 121, f"Expected 121 cards, got {len(cards)}"
+    assert len(cards) == 121
     starter_decks = build_starter_decks(cards)
 
     targets = [
@@ -383,10 +437,9 @@ def main() -> None:
 
     unity_json = ROOT / "client" / "Assets" / "StreamingAssets" / "cards_catalog.json"
     unity_json.parent.mkdir(parents=True, exist_ok=True)
-    # Unity JsonUtility-friendly flat arrays (no dynamic dictionary keys)
     starter_list = [{"faction": f, "card_ids": ids} for f, ids in starter_decks.items()]
     payload = {
-        "schema": "lingfuduiyi.catalog.v1",
+        "schema": "lingfuduiyi.catalog.v2",
         "total_cards": len(cards),
         "heroes": HEROES,
         "bosses": BOSSES,
@@ -395,7 +448,7 @@ def main() -> None:
         "starter_decks": starter_list,
     }
     unity_json.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"CATALOG_OK cards={len(cards)} heroes={len(HEROES)} bosses={len(BOSSES)} boards={len(BOARDS)}")
+    print(f"CATALOG_V2_OK cards={len(cards)} lore_filled={sum(1 for c in cards if c['lore'])}")
 
 
 if __name__ == "__main__":

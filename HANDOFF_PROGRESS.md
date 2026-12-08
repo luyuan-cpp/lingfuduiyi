@@ -8,9 +8,9 @@
 |---|---|---|---|---|
 | 主控仓 | `https://github.com/luyuan-cpp/lingfuduiyi` | Public | `main` | 随本次主控仓提交更新 |
 | 美术子模块 (`art/`) | `https://github.com/luyuan-cpp/lingfuduiyi-art` | **Private** | `main` | `ce605b92990513202ceb10ca2727763d62427b66` |
-| Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `d5d6180a4ae2d7e56309b472af8d14a4a9d08f6d` |
-| 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `0529efc9ceb043ff60326e2d9155e7823165e9e2` |
-| 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `13fcb6aaf4852f1ff9de8715c3a2025261b0d7c0` |
+| Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `f5bacee076412a026b0dec3c26abb4b208ae5b6c` |
+| 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `1e2e564c5eb1de5ad013b10203693b7aae687916` |
+| 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `07a95273e277efe0a0d97a919b9c1642618a1610` |
 
 - **美术源私库基线**：`luyuan-cpp/lingfu-duiyi-art-backup` 分支 `art/lingfu-duiyi` 提交 `bbcf454d1637d1060a124f9ce53f4f70bdee365d`（静态 772/772 全通过，动作 239/456 已封包目验，尚缺 217 套动作待 Codex 额度于美东 12 月 7 日 22:52:56 重置后补齐）。
 - **平台服上游基线**：`luyuan-cpp/xuanming-server-mmo` `main` 提交 `921f7e89ce37e5382bf6974b1b87fd76a054f088`（零修改任何上游文件）。
@@ -22,7 +22,12 @@
 - [x] **平台服上游零侵入隔离（`server-platform/go/lf_lobby/`）**：零第三方依赖、零修改上游文件；内置 `fairplay.Validate()` 启动红线硬校验、全局 CORS 预检放行、Unity `JsonUtility` 扁平数组协议、121 张卡牌目录与 30 张牌组严格校验/粉尘合成、多端登录、版本化云存档（409 冲突保护）、按端分层良心商城（`receipt_id` 幂等、Steam 式 8.5 折系列补齐与防多扣校验、好友赠礼、房主共享 DLC）、永久免广告卡自动跳过、多卷永不过期游历通行证、4 周滚存灵玉蓄水池、5 周五行轮换与 10 季免费溢出徽章追忆、1–5 人弹性房号开黑与 2–4 人不可拆整队弹性补位匹配、全队春节视觉共鸣、HMAC-SHA256 建房/重连票据与 `room_id` 幂等结算、原子持久化（`LF_STATE_FILE` fsync+rename）与 `LF_ENV=production` 强密钥拦截；`go test -v ./...` 全绿。
 - [x] **独立 Go 1–5 人弹性多人实时卡牌战斗服（`server-battle/`）**：零第三方依赖、内置 RFC 6455 WebSocket + CORS、HMAC 签名建房与 3 次退避重试结算回调、断线重连并发安全（`trySend` + `closeOnce`）与空闲房间回收；完整支持 **1 人单刷秒开**、**1–5 人弹性秘境共斗（6 位道家首领按人数动态缩放血盾）**、**1v1 实时 PvP（含先 3 后 4+借气符与手牌隐私隔离，1 人开局自动配 AI 切磋）**、**2–5 人论道擂台桌**、第 2/4 回合秘境奇遇重随/跳过与春节同乐烟花；`go test -v ./...` 全绿。
 - [x] **Unity 7000 跨平台客户端实机批处理编译与自检全通**：3 大运行时底座 + `IPlatformService` + 主机手柄焦点预留 + UGUI `EventSystem` + 安全区 + WebGL/小游戏 `.jslib` WSS 桥接 + 线程安全 `ClientWebSocket` + 离线单人沙盒 + 主场景 5 个交互按钮完整接线；真实 `Unity.exe -batchmode` 退出码 **0**，绑定 **413** 张运行贴图、**46/46** 春节 UI 九宫格边框非零核验、**6/6** 棋盘图层、**121/121** 卡牌目录、**4/4** 平台适配器、0-P2W/0-抽卡守卫拦截、`JsonUtility` 往返与 `< 4 MiB` 首包全部 `ok: true`。
-- [x] **跨仓真实全栈生产模式 E2E 联调全通**：`python ./tools/e2e_fullstack_test.py` 在 `LF_ENV=production` 下启动真实编译双服，全部 9 阶段断言 `ALL_PASSED`（含弱密钥拒启、CORS、无签名 401、商业化全闭环、1 人单刷秒开 / 2 人原子整队+3 散人补位 5 人共斗+重连 / 1v1 PvP 真实 WebSocket 对局、进程重启原子持久化与重复结算幂等）。
+- [x] **`xuanming` 精华玩法与高毛利 0 数值增收闭环全栈落地（v2）**：
+  - **121 卡小传台词 + 进阶战术**：全部 121 张卡/3 英雄/6 首领补齐道家小传与出场台词，并新增 `copy_last_spell`（玄镜映法）、`rebirth_blessing`（九转回生）、`shield_break`（破盾断脉）；
+  - **免费战术深度**：4 枚免费单槽道印（`破阵锐印/固阵守印/聚息援印/玄镜映印`）+ 5 套免费阵法（`天覆金/地载土/风扬木/云垂水/虎翼火`）+ 7 套三合一免费流派预设（`/api/v1/loadouts*`）+ 3/6/9 回合五行相生合击 + 战前 15 秒明牌变阵/高阶同步暗 Ban + 首领提前一整轮点名重劈与 `defend_guard` 化劲破绽（+25% 易伤）+ 公平轮换双模式（`stance_shift` 两回合易势 / `escort_rescue` 护卫防误杀）+ 5 人竞技池拒收 4 黑与 500 分差上限护栏；
+  - **高曝光 0 数值拉收货架**：鎏金剪纸动效卡框、全桌共享斩杀终结演出（金蟾镇印/万剑归宗）、棋盘角招财桌宠（三足金蟾/聚宝盆）、全桌招财红包雨/仙茶耗材（`/api/v1/social/celebrate`，周软顶防挂机）、4 卷永不过期书架手记（一键全领+满卷自动顺延）、0 打卡轻享月/季卡（开卡直赠灵玉 + 每周 3 次高端外观试用 `/api/v1/trials/start`）与每周 14 次池自愿激励视频；
+  - **Unity 客户端表现与自检升级**：主场景接入 4 个带实图的点击手牌槽（出牌播报人物台词）、首领点名预告/易势/破绽横幅、化劲守势/模式切换/招财桌宠/红包雨按钮，`Unity.exe -batchmode` 退出码 **0**（121/121 卡牌小传、4 手牌槽、46/46 九宫格、v2 协议往返全 `ok: true`），跨仓生产模式 E2E 全部 9 阶段 `ALL_PASSED`。
+- [x] **跨仓真实全栈生产模式 E2E 联调全通**：`python ./tools/e2e_fullstack_test.py` 在 `LF_ENV=production` 下启动真实编译双服，全部 9 阶段断言 `ALL_PASSED`（含弱密钥拒启、CORS、无签名 401、商业化全闭环、1 人单刷秒开+首领重劈化劲破绽+红包雨 / 2 人原子整队+3 散人补位 5 人共斗+重连 / 1v1 PvP 战前 15 秒暗 Ban / 护卫救援真实 WebSocket 对局、进程重启原子持久化与重复结算幂等）。
 
 ## 3. 换电脑一键接续步骤
 

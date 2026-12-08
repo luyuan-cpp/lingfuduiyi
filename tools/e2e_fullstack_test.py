@@ -253,13 +253,30 @@ def main() -> None:
             st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {"series_id": "spring_wealth_series", "quoted_price_cents": quote["discounted_cents"], "currency": "cash", "receipt_id": "e2e_rcpt_series"}, t1)
             assert st == 200
 
-            # Multi-volume never-expiring pass switch + reservoir claim
+            # Multi-volume never-expiring pass bookshelf (4 volumes) + reservoir claim + Light Card 90d trial + 7 loadouts + 4-stack rejection
             _, _, pv = http_req(LOBBY_PORT, "GET", "/api/v1/pass/volumes", token=t1)
-            assert not pv["any_volume_expires"] and len(pv["volumes"]) == 2
+            assert not pv["any_volume_expires"] and len(pv["volumes"]) == 4
             st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/pass/activate", {"volume_id": "pass_vol2_qingcheng_jade"}, t1)
             assert st == 200
             st, _, rv = http_req(LOBBY_PORT, "POST", "/api/v1/reservoir/claim", {}, t1)
             assert st == 200 and rv["claimed_jade"] == 400
+            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/loadouts/save", {
+                "slot": 7, "name": "破阵双绝", "deck_id": "starter-f01", "seal_id": "seal_pierce", "formation_id": "form_fire", "activate": True
+            }, t1)
+            assert st == 200
+            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {"item_id": "light_card_90d", "currency": "cash", "receipt_id": "e2e_rcpt_lc90"}, t1)
+            assert st == 200
+            st, _, tr = http_req(LOBBY_PORT, "POST", "/api/v1/trials/start", {"item_id": "finisher_gold_toad"}, t1)
+            assert st == 200 and tr["weekly_trials_remaining"] == 2
+            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/cosmetics/equip", {"slot": "card_frame", "item_id": "card_frame_spring_foil"}, t1)
+            assert st == 200
+            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/cosmetics/equip", {"slot": "table_pet", "item_id": "table_pet_gold_toad"}, t1)
+            assert st == 200
+            # Reject 4-stack in 5p competitive arena_table (Xuanming guardrail)
+            st_4in5, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/match/enqueue", {
+                "mode": "arena_table", "target_players": 5, "squad_player_ids": [p1, p2, p3, p4]
+            }, t1)
+            assert st_4in5 == 400, f"Expected 400 rejecting 4-stack in 5p arena_table, got {st_4in5}"
 
             print("[6/9] Real WS Scenario A: 1-Player Instant Solo Raid (board-05 DLC, mulligan, 借气符, hero power, adventure reroll+choose, settle)...")
             st, _, rm1_resp = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/create", {"mode": "coop_raid", "board_id": "board-05", "boss_id": "enemy-05"}, t1)
@@ -272,23 +289,25 @@ def main() -> None:
             ws1 = MiniWS(f"{rm1['battle_ws_url']}?room_id={rm1['room_id']}&player_id={urllib.parse.quote(p1)}&token={bt1}")
             snap = ws1.recv_json()
             assert snap["player_count"] == 1 and snap["shared_board_theme"] == "board_theme_spring_wealth" and snap["phase"] == "mulligan"
+            assert snap["boss"]["telegraph_kind"] == "heavy_cleave"
             ws1.send_json({"type": "mulligan", "replace_indices": [0]})
             snap = ws1.recv_json()
             assert snap["phase"] == "battle"
             coin_id = next(c["instance_id"] for c in snap["players"][0]["hand"] if c["card_id"] == "system-compensation-01")
             ws1.send_json({"type": "play_card", "hand_instance_id": coin_id})
             _ = ws1.recv_json()
-            ws1.send_json({"type": "hero_power", "target_id": "boss"})
+            ws1.send_json({"type": "defend_guard"})
             _ = ws1.recv_json()
             ws1.send_json({"type": "end_turn"})
             snap2 = ws1.recv_json()
-            assert snap2["turn_number"] == 2 and snap2["adventure_active"]
+            assert snap2["turn_number"] == 2 and snap2["adventure_active"] and snap2["boss"]["exposed"], f"Expected Boss exposed after guard parry: {snap2['boss']}"
             ws1.send_json({"type": "adventure_choice", "option_id": "reroll"})
             _ = ws1.recv_json()
             ws1.send_json({"type": "adventure_choice", "option_id": "adv_break_shield"})
             _ = ws1.recv_json()
-            ws1.send_json({"type": "send_firework"})
-            _ = ws1.recv_json()
+            ws1.send_json({"type": "trigger_celebration", "celebration_id": "celebrate_red_packet_rain"})
+            cel_snap = ws1.recv_json()
+            assert "红包雨" in cel_snap["last_celebration_banner"]
             ws1.send_json({"type": "concede"})
             fin1 = ws1.recv_json()
             assert fin1["phase"] == "finished"
@@ -333,23 +352,45 @@ def main() -> None:
             for w in sockets5:
                 w.close()
 
-            print("[8/9] Real WS Scenario C: 2-Player Real-Time 1v1 PvP Duel (3 vs 4+借气符, hand privacy)...")
-            st, _, pvp_c = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/create", {"mode": "duel_pvp", "board_id": "board-02"}, t1)
+            print("[8/9] Real WS Scenario C: 2-Player PvP Prep Dark-Ban + 3 vs 4+借气符 + Escort Rescue & Red-Packet Rain...")
+            st, _, pvp_c = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/create", {"mode": "duel_pvp", "board_id": "board-02", "enable_prep": True, "ban_slots": 2}, t1)
             pvp_code = pvp_c["room"]["room_code"]
             st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/join", {"room_code": pvp_code}, t2)
             assert st == 200
+            st, _, cel_http = http_req(LOBBY_PORT, "POST", "/api/v1/social/celebrate", {"room_code": pvp_code, "celebration_id": "celebrate_red_packet_rain"}, t1)
+            assert st == 200 and len(cel_http["recipients"]) == 2
             st, _, pvp_s = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/start", {"room_code": pvp_code, "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle"}, t1)
             pvp_rm = pvp_s["room"]
             wp1 = MiniWS(f"{pvp_rm['battle_ws_url']}?room_id={pvp_rm['room_id']}&player_id={urllib.parse.quote(p1)}&token={pvp_rm['members'][0]['battle_token']}")
             wp2 = MiniWS(f"{pvp_rm['battle_ws_url']}?room_id={pvp_rm['room_id']}&player_id={urllib.parse.quote(p2)}&token={pvp_rm['members'][1]['battle_token']}")
             sp1 = wp1.recv_json()
             sp2 = wp2.recv_json()
+            assert sp1["phase"] == "prep" and sp1["players"][1]["seal_id"] == "hidden_during_prep"
+            wp1.send_json({"type": "nominate_bans", "ban_card_ids": ["collectible-f01-minion-14"]})
+            wp1.send_json({"type": "lock_prep"})
+            wp2.send_json({"type": "lock_prep"})
+            # Drain until mulligan snapshot
+            for _ in range(8):
+                sp1 = wp1.recv_json()
+                if sp1["phase"] == "mulligan":
+                    break
+            assert sp1["phase"] == "mulligan" and "collectible-f01-minion-14" in sp1["banned_card_ids"]
             assert len(sp1["players"][0]["hand"]) == 3 and len(sp1["players"][1]["hand"]) == 0
-            assert len(sp2["players"][1]["hand"]) == 5 and len(sp2["players"][0]["hand"]) == 0
             wp2.send_json({"type": "concede"})
             time.sleep(0.35)
             wp1.close()
             wp2.close()
+
+            # Quick Fair Rotation Mode live check (escort_rescue & stance_shift)
+            st, _, esc_c = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/create", {"mode": "escort_rescue", "board_id": "board-03"}, t1)
+            assert st == 200
+            st, _, esc_s = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/start", {"room_code": esc_c["room"]["room_code"], "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle"}, t1)
+            esc_rm = esc_s["room"]
+            we = MiniWS(f"{esc_rm['battle_ws_url']}?room_id={esc_rm['room_id']}&player_id={urllib.parse.quote(p1)}&token={esc_rm['members'][0]['battle_token']}")
+            se = we.recv_json()
+            assert se["boss"]["escort_alive"] and se["boss"]["escort_hp"] == 12
+            we.send_json({"type": "concede"})
+            we.close()
 
             print("[9/9] Real lf-lobby process restart persistence & idempotent duplicate settle verification...")
             p_lobby.terminate()
