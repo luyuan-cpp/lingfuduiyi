@@ -7,6 +7,11 @@ services:
       LF_ENV: production
       LF_BATTLE_ADDR: ":19400"
       LF_SHARED_SECRET: "${LF_SHARED_SECRET:?Set 32+ char LF_SHARED_SECRET}"
+      # Optional async Slow-Brain free LLM (OpenAI-compatible, e.g. Ollama / Groq / Gemini); leave empty for Fast-Brain only
+      LF_LLM_ENDPOINT: "${LF_LLM_ENDPOINT:-}"
+      LF_LLM_MODEL: "${LF_LLM_MODEL:-qwen2.5:3b}"
+      LF_LLM_API_KEY: "${LF_LLM_API_KEY:-}"
+      LF_LLM_TIMEOUT_MS: "${LF_LLM_TIMEOUT_MS:-900}"
     ports:
       - "19400:19400"
     restart: unless-stopped

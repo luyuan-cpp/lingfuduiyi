@@ -10,7 +10,7 @@
 | 美术子模块 (`art/`) | `https://github.com/luyuan-cpp/lingfuduiyi-art` | **Private** | `main` | `ce605b92990513202ceb10ca2727763d62427b66` |
 | Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `62397ef20dd223a2b0f38fe99c059bb6071d1921` |
 | 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `e9879a788b13e8b0f96202378cb74520abb822d3` |
-| 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `1807f681562b8baa21dadb2ab3b6e043b533f6b8` |
+| 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `c872e9866e7bc093e6d7597b33f0a04d17f7c2b0` |
 
 - **美术源私库进展**：`art/` 当前已同步 `luyuan-cpp/lingfu-duiyi-art-backup@bbcf454d`（静态 772/772 全通过）；另实查上游美术备份已推进至 `d6d2d80f`（累计 **313/456** 套角色动作封包通过，剩余 143 套动作待 Codex 侧收尾后统一增量合入 `art/`）。
 - **平台服上游基线**：`luyuan-cpp/xuanming-server-mmo` `main` 提交 `921f7e89ce37e5382bf6974b1b87fd76a054f088`（零修改任何上游文件）。
@@ -32,6 +32,9 @@
   - **完整社交、系统邮件、免费 5 连开包、6 关教学与论道 Elo 榜**：好友申请/同意/私聊/切磋邀战（`/api/v1/friends/*`、`/api/v1/chat/*`）、新号自动派发欢迎邮件与一键幂等领奖（`/api/v1/mail/*`）、纯游玩赠送 5 连免费开包（`/api/v1/packs/open`，溢出自动分解尘灰、硬校验 `paid_gacha == false` 严禁商城卖卡包）、6 关新手教学进度（`/api/v1/tutorial/*`）及仅限 PvP 竞技局变动 Elo 的论道榜（`/api/v1/rank/leaderboard`），全部随 `LF_STATE_FILE` 原子持久化；
   - **战斗服 31 套 FX 事件钩子 + Unity 7000 客户端 5 页签交互与真实帧动画播放器**：战斗快照新增 `last_fx_key`；客户端新增 `LingfuSpriteSheetAnimator.cs`，由 `LingfuSceneBuilder` 烘焙全部 **31** 套已验收 FX 图集（顶左坐标自动转 Unity 底左 UV，零运行期磁盘 IO，全平台/WebGL 原生安全），主场景落地「对弈棋盘 / 收藏构筑(121卡+7配装) / 幻境教学(10层爬塔+6关教学) / 良心阁开包(0数值商城+5连免费开包) / 社交榜单(一键领邮+Elo榜)」5 大交互页签；真实 `Unity.exe -batchmode` 退出码 **0**（`fx_clips_bound: 31`、`ui_tabs_wired: 5`、`fx_animator_wired: true`、`nine_slice_verified: 46/46`、`cards_lore_verified: 121/121`、`cdn_boot_bytes: 2.57 MiB < 4 MiB`，全项 `ok: true`）；
   - **跨仓真实全栈生产模式 10 阶段 E2E 全通**：`python ./tools/e2e_fullstack_test.py` 在 `LF_ENV=production` 下全部 10 阶段断言 `ALL_PASSED`（含五行幻境真实 WS+FX+三选一符印、好友私聊切磋邀战、一键领邮、免费 5 连开包、6 关教学、Elo 论道榜及进程重启后全量 v3 持久化核验）。
+- [x] **拟人化双脑 PvE 策略引擎落地（快脑效用 AI + 可选异步免费 LLM 慢脑，`server-battle/`）**：
+  - **本地快脑（`ai_strategy.go`，`< 1ms`、零依赖、无需行为树）**：1v1 切磋 AI 升级为 3 派人格与平衡牌组（剑修快攻 / 符师控场 / 丹修节奏），具备斩杀优先检测、满血不瞎交回春奶、按需留用「借气符」、嘲讽优解、单次法器挥击、化劲守势、Top-2 近分柔和采样（消除固定出牌机械感）及道家情境台词；6 大秘境首领升级差异化人格权重与读局记忆（残血追杀、高伤仇恨、铺场补盾、回春被压制后变招、化劲弹反记忆），保留首回合及后续提前一轮点名预告的公平反制节奏；
+  - **可选异步慢脑与过期状态守卫（`llm_advisor.go` + `http_ws.go`，默认关闭）**：仅在人类思考期通过独立 goroutine 异步预取宏观倾向（`bias` / `focus_player_id` / 短台词，严禁泄露暗牌），受 `stateEpoch` 守卫保护——若返回时回合已推进或对局已结束则直接丢弃过期结果，超时/限流 0ms 回退快脑；兼容本机 Ollama / llama.cpp 及任意免费 OpenAI 兼容接口（`LF_LLM_ENDPOINT` / `LF_LLM_MODEL` / `LF_LLM_API_KEY` / `LF_LLM_TIMEOUT_MS`），新增 5 项单测与 WS 异步预取测试并复验 10 阶段 E2E `ALL_PASSED`。
 
 ## 3. 换电脑一键接续步骤
 
