@@ -21,6 +21,7 @@ import base64
 import hashlib
 import hmac
 import http.client
+import http.server
 import json
 import os
 import secrets
@@ -28,6 +29,7 @@ import socket
 import struct
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.parse
 from pathlib import Path
@@ -159,23 +161,75 @@ def login(account: str, nick: str, channel: str) -> tuple[str, str, dict]:
     return d["player_id"], d["token"], d
 
 
+def start_mock_llm_server() -> tuple[http.server.ThreadingHTTPServer, dict[str, Any]]:
+    state: dict[str, Any] = {"mode": "fast", "hits": 0, "last_model": ""}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+        def do_POST(self) -> None:
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length)
+            try:
+                body = json.loads(raw.decode("utf-8"))
+                state["last_model"] = body.get("model", "")
+            except Exception:
+                pass
+            state["hits"] += 1
+            if state["mode"] == "slow_429":
+                time.sleep(0.55)
+                self.send_response(429)
+                self.end_headers()
+                return
+            reply = {
+                "choices": [
+                    {
+                        "message": {
+                            "content": '{"bias":"aggressive","focus_player_id":"","banter":"清风破阵，请君接招！"}'
+                        }
+                    }
+                ]
+            }
+            out = json.dumps(reply).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, state
+
+
 def main() -> None:
+    llm_srv, llm_state = start_mock_llm_server()
+    llm_port = llm_srv.server_address[1]
     with tempfile.TemporaryDirectory(prefix="lf_e2e_") as td:
         tmp = Path(td)
         battle_exe = tmp / ("lf-battle.exe" if os.name == "nt" else "lf-battle")
         lobby_exe = tmp / ("lf-lobby.exe" if os.name == "nt" else "lf-lobby")
         state_file = tmp / "lf_lobby_state.json"
 
-        print("[1/10] Compiling lf-battle & lf-lobby...")
+        print("[1/11] Compiling lf-battle & lf-lobby...")
         subprocess.run(["go", "build", "-o", str(battle_exe), "./cmd/lf-battle"], cwd=ROOT / "server-battle", check=True)
         subprocess.run(["go", "build", "-o", str(lobby_exe), "./cmd/lf-lobby"], cwd=ROOT / "server-platform" / "go" / "lf_lobby", check=True)
 
-        print("[2/10] Verifying LF_ENV=production weak-secret rejection...")
+        print("[2/11] Verifying LF_ENV=production weak-secret rejection...")
         bad_env = {**os.environ, "LF_ENV": "production", "LF_SHARED_SECRET": "dev-weak", "LF_LOBBY_ADDR": f":{LOBBY_PORT}"}
         res_bad = subprocess.run([str(lobby_exe)], env=bad_env, capture_output=True, text=True, timeout=5)
         assert res_bad.returncode != 0, "Expected production weak secret to fail startup"
 
-        battle_env = {**os.environ, "LF_ENV": "production", "LF_BATTLE_ADDR": f":{BATTLE_PORT}", "LF_SHARED_SECRET": SECRET}
+        battle_env = {
+            **os.environ,
+            "LF_ENV": "production",
+            "LF_BATTLE_ADDR": f":{BATTLE_PORT}",
+            "LF_SHARED_SECRET": SECRET,
+            "LF_LLM_ENDPOINT": f"http://127.0.0.1:{llm_port}/v1/chat/completions",
+            "LF_LLM_MODEL": "qwen2.5:3b",
+            "LF_LLM_TIMEOUT_MS": "250",
+        }
         lobby_env = {
             **os.environ,
             "LF_ENV": "production",
@@ -184,6 +238,7 @@ def main() -> None:
             "LF_BATTLE_PUBLIC_WS_URL": f"ws://127.0.0.1:{BATTLE_PORT}",
             "LF_SHARED_SECRET": SECRET,
             "LF_STATE_FILE": str(state_file),
+            "LF_PAYMENT_ALLOW_SANDBOX": os.environ.get("LF_PAYMENT_ALLOW_SANDBOX", "true"),
         }
 
         p_battle = subprocess.Popen([str(battle_exe)], env=battle_env)
@@ -192,7 +247,7 @@ def main() -> None:
             wait_health(BATTLE_PORT, "lf-battle")
             wait_health(LOBBY_PORT, "lf-lobby")
 
-            print("[3/10] Verifying CORS preflight, unsigned 401 guards, fair-play audit & 121-card catalog...")
+            print("[3/11] Verifying CORS preflight, unsigned 401 guards, fair-play audit & 121-card catalog...")
             for port, path in ((LOBBY_PORT, "/api/v1/store/catalog"), (BATTLE_PORT, "/healthz")):
                 st, hdrs, _ = http_req(port, "OPTIONS", path)
                 assert st == 204 and hdrs.get("access-control-allow-origin") == "*", f"CORS failed on {port}"
@@ -210,7 +265,7 @@ def main() -> None:
             _, _, cat = http_req(LOBBY_PORT, "GET", "/api/v1/catalog/cards")
             assert cat["total_cards"] == 121 and len(cat["cards"]) == 121
 
-            print("[4/10] Verifying multi-channel login, cloudsave 409 conflict & 30-card deck rules...")
+            print("[4/11] Verifying multi-channel login, cloudsave 409 conflict & 30-card deck rules...")
             p1, t1, _ = login("e2e_1", "沈青岚队长", "wechat_minigame")
             p2, t2, _ = login("e2e_2", "苏小铃队友", "steam")
             p3, t3, _ = login("e2e_3", "胡百草鸿蒙", "harmony")
@@ -227,7 +282,7 @@ def main() -> None:
             }, t1)
             assert st_bad_deck == 400, "Expected non-collectible deck rejected"
 
-            print("[5/10] Verifying conscientious monetization (ad-free skip, DLC sharing, Spring resonance, 8.5-off series, never-expiring pass, reservoir)...")
+            print("[5/11] Verifying conscientious monetization (ad-free skip, DLC sharing, Spring resonance, 8.5-off series, never-expiring pass, reservoir)...")
             # Permanent ad-free card + receipt idempotency + voluntary ad skip
             st, _, buy1 = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {"item_id": "ad_free_forever_card", "currency": "cash", "receipt_id": "e2e_rcpt_1"}, t1)
             assert st == 200 and not buy1["idempotent"] and buy1["combat_bonus"] == 0
@@ -278,7 +333,7 @@ def main() -> None:
             }, t1)
             assert st_4in5 == 400, f"Expected 400 rejecting 4-stack in 5p arena_table, got {st_4in5}"
 
-            print("[6/10] Real WS Scenario A: 1-Player Instant Solo Raid (board-05 DLC, mulligan, 借气符, hero power, adventure reroll+choose, settle)...")
+            print("[6/11] Real WS Scenario A: 1-Player Instant Solo Raid (board-05 DLC, mulligan, 借气符, hero power, adventure reroll+choose, settle)...")
             st, _, rm1_resp = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/create", {"mode": "coop_raid", "board_id": "board-05", "boss_id": "enemy-05"}, t1)
             assert st == 200 and "board-05" in rm1_resp["room"]["shared_dlc_boards"]
             rm1_code = rm1_resp["room"]["room_code"]
@@ -314,7 +369,7 @@ def main() -> None:
             ws1.close()
             time.sleep(0.35)
 
-            print("[7/10] Real WS Scenario B: 2-Player Atomic Squad + 3 Solo Backfill -> 5-Player Elastic Co-op Raid + Reconnect + Settle...")
+            print("[7/11] Real WS Scenario B: 2-Player Atomic Squad + 3 Solo Backfill -> 5-Player Elastic Co-op Raid + Reconnect + Settle...")
             st, _, m1 = http_req(LOBBY_PORT, "POST", "/api/v1/match/enqueue", {
                 "mode": "coop_raid", "target_players": 5, "squad_player_ids": [p1, p2], "board_id": "board-01", "boss_id": "enemy-01", "auto_start": True,
                 "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle"
@@ -352,7 +407,7 @@ def main() -> None:
             for w in sockets5:
                 w.close()
 
-            print("[8/10] Real WS Scenario C: 2-Player PvP Prep Dark-Ban + 3 vs 4+借气符 + Escort Rescue & Red-Packet Rain...")
+            print("[8/11] Real WS Scenario C: 2-Player PvP Prep Dark-Ban + 3 vs 4+借气符 + Escort Rescue & Red-Packet Rain...")
             st, _, pvp_c = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/create", {"mode": "duel_pvp", "board_id": "board-02", "enable_prep": True, "ban_slots": 2}, t1)
             pvp_code = pvp_c["room"]["room_code"]
             st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/join", {"room_code": pvp_code}, t2)
@@ -392,7 +447,7 @@ def main() -> None:
             we.send_json({"type": "concede"})
             we.close()
 
-            print("[9/10] Verifying v3 Meta Loops: 10-Floor Wuxing Tower WS+FX+Sigil, Friends/Chat/DuelInvite, Mail, Free 5-Card Pack, 6-Stage Tutorial & Elo Rank...")
+            print("[9/11] Verifying v3 Meta Loops: 10-Floor Wuxing Tower WS+FX+Sigil, Friends/Chat/DuelInvite, Mail, Free 5-Card Pack, 6-Stage Tutorial & Elo Rank...")
             # Welcome Mail 1-click claim -> Free 5-Card Pack open (never paid gacha!)
             st, _, mail_list = http_req(LOBBY_PORT, "GET", "/api/v1/mail/list", token=t1)
             assert st == 200 and mail_list["unclaimed_count"] >= 2
@@ -457,7 +512,7 @@ def main() -> None:
             st, _, tw_pk = http_req(LOBBY_PORT, "POST", "/api/v1/tower/pick_sigil", {"sigil_id": tw_st["tower"]["pending_offer_sigil_ids"][0]}, t1)
             assert st == 200 and tw_pk["tower"]["current_floor"] == 2 and len(tw_pk["tower"]["active_sigil_ids"]) == 1
 
-            print("[10/10] Real lf-lobby process restart persistence & idempotent duplicate settle verification...")
+            print("[10/11] Real lf-lobby process restart persistence & idempotent duplicate settle verification...")
             p_lobby.terminate()
             p_lobby.wait(timeout=5)
             p_lobby = subprocess.Popen([str(lobby_exe)], env=lobby_env)
@@ -478,8 +533,45 @@ def main() -> None:
             st, _, dup_s = http_req(LOBBY_PORT, "POST", "/api/v1/match/settle", replay_raw, headers={"X-LF-Signature": sig})
             assert st == 200 and dup_s["idempotent"], f"Expected idempotent settle after restart, got {dup_s}"
 
+            print("[11/11] Dual-Brain PvE AI: solo AI sparring ai_turn_steps, live async LLM prefetch & slow-429 non-blocking fallback...")
+            llm_state["mode"] = "fast"
+            hits_before = llm_state["hits"]
+            st, _, ai_c = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/create", {"mode": "duel_pvp", "board_id": "board-01"}, t1)
+            assert st == 200
+            st, _, ai_s = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/start", {
+                "room_code": ai_c["room"]["room_code"],
+                "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle",
+            }, t1)
+            assert st == 200
+            ai_rm = ai_s["room"]
+            wai = MiniWS(f"{ai_rm['battle_ws_url']}?room_id={ai_rm['room_id']}&player_id={urllib.parse.quote(p1)}&token={ai_rm['members'][0]['battle_token']}")
+            _ = wai.recv_json()  # mulligan
+            wai.send_json({"type": "mulligan", "replace_indices": []})
+            _ = wai.recv_json()  # battle turn 1 -> triggers async LLM prefetch!
+            time.sleep(0.12)
+            assert llm_state["hits"] > hits_before and llm_state["last_model"] == "qwen2.5:3b", f"Expected live async LLM hit: {llm_state}"
+            wai.send_json({"type": "end_turn"})
+            ai_t2 = wai.recv_json()
+            steps = ai_t2.get("ai_turn_steps") or []
+            assert ai_t2["turn_number"] == 2 and len(steps) >= 2, f"Expected turn 2 with ai_turn_steps, got {ai_t2}"
+            assert steps[0]["action"] == "think" and steps[-1]["action"] == "banter"
+            assert "清风破阵，请君接招！" in steps[-1]["summary"], f"Expected prefetched LLM banter in ai_turn_steps: {steps}"
+
+            # Now switch LLM to slow/429 mode and verify lf-battle never blocks and falls back to Fast Brain immediately!
+            llm_state["mode"] = "slow_429"
+            t_start = time.monotonic()
+            wai.send_json({"type": "end_turn"})
+            ai_t3 = wai.recv_json()
+            elapsed = time.monotonic() - t_start
+            assert ai_t3["turn_number"] == 3 and elapsed < 0.25, f"Expected non-blocking Fast-Brain fallback (<250ms), took {elapsed:.3f}s"
+            assert len(ai_t3.get("ai_turn_steps") or []) >= 2
+            wai.send_json({"type": "concede"})
+            _ = wai.recv_json()
+            wai.close()
+
             print("ALL_PASSED")
         finally:
+            llm_srv.shutdown()
             for proc in (p_lobby, p_battle):
                 if proc.poll() is None:
                     proc.terminate()

@@ -26,6 +26,11 @@ $env:LF_LOBBY_ADDR = ":19380"
 $env:LF_BATTLE_INTERNAL_URL = "http://127.0.0.1:19400"
 $env:LF_BATTLE_PUBLIC_WS_URL = "ws://127.0.0.1:19400"
 $env:LF_STATE_FILE = $stateFile
+if ($env:LF_LLM_ENDPOINT) {
+    Write-Output "Async Slow-Brain LLM advisor enabled: endpoint=$($env:LF_LLM_ENDPOINT) model=$($env:LF_LLM_MODEL)"
+} else {
+    Write-Output "PvE AI running in zero-dependency local Fast-Brain mode (set LF_LLM_ENDPOINT to attach optional free LLM)."
+}
 
 Write-Output "[3/3] Starting lf-battle (:19400) and lf-lobby (:19380) with atomic persistence at $stateFile ..."
 $pBattle = Start-Process -FilePath $battleBin -PassThru -NoNewWindow

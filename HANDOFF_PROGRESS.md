@@ -8,9 +8,9 @@
 |---|---|---|---|---|
 | 主控仓 | `https://github.com/luyuan-cpp/lingfuduiyi` | Public | `main` | 随本次主控仓提交更新 |
 | 美术子模块 (`art/`) | `https://github.com/luyuan-cpp/lingfuduiyi-art` | **Private** | `main` | `ce605b92990513202ceb10ca2727763d62427b66` |
-| Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `62397ef20dd223a2b0f38fe99c059bb6071d1921` |
+| Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `c80faf9175128e5a96ac66d660ce17d82f6e51b9` |
 | 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `e9879a788b13e8b0f96202378cb74520abb822d3` |
-| 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `c872e9866e7bc093e6d7597b33f0a04d17f7c2b0` |
+| 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `a9c77126e01fc0c03081b3e3e111958d86191330` |
 
 - **美术源私库进展**：`art/` 当前已同步 `luyuan-cpp/lingfu-duiyi-art-backup@bbcf454d`（静态 772/772 全通过）；另实查上游美术备份已推进至 `d6d2d80f`（累计 **313/456** 套角色动作封包通过，剩余 143 套动作待 Codex 侧收尾后统一增量合入 `art/`）。
 - **平台服上游基线**：`luyuan-cpp/xuanming-server-mmo` `main` 提交 `921f7e89ce37e5382bf6974b1b87fd76a054f088`（零修改任何上游文件）。
@@ -34,7 +34,8 @@
   - **跨仓真实全栈生产模式 10 阶段 E2E 全通**：`python ./tools/e2e_fullstack_test.py` 在 `LF_ENV=production` 下全部 10 阶段断言 `ALL_PASSED`（含五行幻境真实 WS+FX+三选一符印、好友私聊切磋邀战、一键领邮、免费 5 连开包、6 关教学、Elo 论道榜及进程重启后全量 v3 持久化核验）。
 - [x] **拟人化双脑 PvE 策略引擎落地（快脑效用 AI + 可选异步免费 LLM 慢脑，`server-battle/`）**：
   - **本地快脑（`ai_strategy.go`，`< 1ms`、零依赖、无需行为树）**：1v1 切磋 AI 升级为 3 派人格与平衡牌组（剑修快攻 / 符师控场 / 丹修节奏），具备斩杀优先检测、满血不瞎交回春奶、按需留用「借气符」、嘲讽优解、单次法器挥击、化劲守势、Top-2 近分柔和采样（消除固定出牌机械感）及道家情境台词；6 大秘境首领升级差异化人格权重与读局记忆（残血追杀、高伤仇恨、铺场补盾、回春被压制后变招、化劲弹反记忆），保留首回合及后续提前一轮点名预告的公平反制节奏；
-  - **可选异步慢脑与过期状态守卫（`llm_advisor.go` + `http_ws.go`，默认关闭）**：仅在人类思考期通过独立 goroutine 异步预取宏观倾向（`bias` / `focus_player_id` / 短台词，严禁泄露暗牌），受 `stateEpoch` 守卫保护——若返回时回合已推进或对局已结束则直接丢弃过期结果，超时/限流 0ms 回退快脑；兼容本机 Ollama / llama.cpp 及任意免费 OpenAI 兼容接口（`LF_LLM_ENDPOINT` / `LF_LLM_MODEL` / `LF_LLM_API_KEY` / `LF_LLM_TIMEOUT_MS`），新增 5 项单测与 WS 异步预取测试并复验 10 阶段 E2E `ALL_PASSED`。
+  - **可选异步慢脑与过期状态守卫（`llm_advisor.go` + `http_ws.go`，默认关闭）**：仅在人类思考期通过独立 goroutine 异步预取宏观倾向（`bias` / `focus_player_id` / 短台词，严禁泄露暗牌），受 `stateEpoch` 守卫保护——若返回时回合已推进或对局已结束则直接丢弃过期结果，超时/限流 0ms 回退快脑；兼容本机 Ollama / llama.cpp 及任意免费 OpenAI 兼容接口（`LF_LLM_ENDPOINT` / `LF_LLM_MODEL` / `LF_LLM_API_KEY` / `LF_LLM_TIMEOUT_MS`）；
+  - **Unity 7000 客户端拟人化分步回放与 11 阶段全栈 E2E 闭环**：战斗快照新增扁平 `ai_turn_steps`（`AITurnStepView` / `AITurnStepDto`），服务端 0 阻塞结算、Unity `LingfuGameApp.PlayAITurnStepsCoroutine` 按 450–560ms 自然节奏逐步演播 AI 思考→出牌→进攻→台词与对应 FX（玩家抢先操作立即打断回放，绝不卡手）；实跑 `Unity.exe -batchmode` 退出码 `0`（`ok: true`、`json_roundtrip_ok: true`）及 11 阶段生产模式 E2E（含真进程异步调用 OpenAI 兼容慢脑 HTTP 服务、solo 切磋 `ai_turn_steps` 与 slow/429 非阻塞快脑回退）全部 `ALL_PASSED`。
 
 ## 3. 换电脑一键接续步骤
 
