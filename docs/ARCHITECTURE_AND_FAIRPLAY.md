@@ -36,6 +36,8 @@
    - **战前 15 秒明牌变阵与高阶/切磋同步暗 Ban**：支持 1–3 张非基础牌投票聚合禁选，对手盲选、基础牌豁免，单人/休闲默认关闭零打扰；
    - **首领提前一整轮点名预告与化劲破绽反制**：奇数回合提前亮明重劈目标，玩家运起「化劲守势」接招减半伤害并触发首领 **破绽（+25% 易伤）**；
    - **双公平轮换模式（免费借用统一卡组，零收藏壁垒）**：`stance_shift`（《灵侍·法术易势》，每 2 回合在灵侍/法术 +20% 之间切换）与 `escort_rescue`（《护卫救援》，1–5 人防 AOE 误杀回春护卫）；
+   - **十层《五行幻境》周常轻肉鸽爬塔（`wuxing_tower`）**：15 枚局内五行符印（5 行 × 3 档：凡/灵/仙，出塔/重开立即清空、0 局外永久数值溢出）、10 层首通位图、通关后确定性三选一符印、服务端权威注入层数与符印（零信任客户端）与周最速通关 Top-20 流派榜；
+   - **完整社交与零氪养成闭环**：好友申请/同意/私聊/切磋邀战、系统邮件一键领奖、6 关新手教学（每关赠免费卡包与尘灰）、纯游玩赠送 5 连免费开包（溢出自动分解尘灰、**严禁商城现金/灵玉售卖卡包** `paid_gacha == false`）以及仅限 PvP 竞技局计分的论道 Elo 排行榜；
    - **匹配护栏**：5 人竞技池拒收 4 人黑防 1 散被塞进 4 黑，组排校验 500 分差上限；
    - **克制边界**：绝不堆砌宠物养成、+15 装备强化、大世界跑图等与卡牌棋盘无关的系统。
 
@@ -47,6 +49,7 @@
 - **原生移动端底座（`MobilePlatformService`）**：覆盖 TapTap、好游快爆、B 站游戏中心、4399、App Store（国区/海外）、Google Play、华为/小米/OPPO/vivo/应用宝及 **鸿蒙原生（HarmonyOS NEXT）**；触控手势、刘海/折叠屏 `LingfuSafeAreaFitter`、Android/iOS ASTC 6x6 自动导入压缩。
 - **WebGL / WASM 小游戏与网页底座（`WebMiniGamePlatformService` + `LingfuPlatformBridge.jslib`）**：覆盖微信（`wx.*`）、抖音（`tt.*`）、快手（`ks.*`）、QQ、B 站、支付宝、厂商快游戏以及 Discord Activities、YouTube Playables、Poki、CrazyGames、Telegram Mini Apps；自动识别容器 WebSocket，严格走 WSS/HTTPS，通过 `tools/build_cdn_bundles.py` 将首包压至 **2.57 MiB（< 4 MiB 红线）**，其余 6 套棋盘、121 张卡图与 30 套 FX 图集走 CDN 远端分包按需拉取。
 - **主机平台预留（`ConsolePlatformService` + `LingfuUiFocusNavigator`）**：预留 Switch / Switch 2、PS5、Xbox Series X|S 统一手柄与 UI 焦点导航，场景完整挂载 UGUI `EventSystem` 与 `StandaloneInputModule`。
+- **5 大交互页签与 31 套逐帧 FX 动画**：主场景统一收口「对弈棋盘 / 收藏构筑(121卡+7配装) / 幻境教学(10层爬塔+6关教学) / 良心阁开包(0数值商城+5连免费开包) / 社交榜单(好友+一键领邮+Elo/幻境榜)」，并通过 `LingfuSpriteSheetAnimator` 从烘焙 `LingfuArtRegistry` 实时逐帧驱动全部 31 套已验收 FX 透明图集（零运行期磁盘 IO，WebGL/小游戏原生安全）。
 
 ---
 

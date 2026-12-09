@@ -1,6 +1,6 @@
 # 《灵符对弈》全栈交付与换电脑无缝接续清单 (`HANDOFF_PROGRESS.md`)
 
-> 更新时间：2026-12-07 · 所有仓库统一归属美术对应账号 **`luyuan-cpp`**。
+> 更新时间：2026-12-08 · 所有仓库统一归属美术对应账号 **`luyuan-cpp`**。
 
 ## 1. 仓库矩阵与远端核验 Commit SHA
 
@@ -8,11 +8,11 @@
 |---|---|---|---|---|
 | 主控仓 | `https://github.com/luyuan-cpp/lingfuduiyi` | Public | `main` | 随本次主控仓提交更新 |
 | 美术子模块 (`art/`) | `https://github.com/luyuan-cpp/lingfuduiyi-art` | **Private** | `main` | `ce605b92990513202ceb10ca2727763d62427b66` |
-| Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `f5bacee076412a026b0dec3c26abb4b208ae5b6c` |
-| 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `1e2e564c5eb1de5ad013b10203693b7aae687916` |
-| 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `07a95273e277efe0a0d97a919b9c1642618a1610` |
+| Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `62397ef20dd223a2b0f38fe99c059bb6071d1921` |
+| 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `e9879a788b13e8b0f96202378cb74520abb822d3` |
+| 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `1807f681562b8baa21dadb2ab3b6e043b533f6b8` |
 
-- **美术源私库基线**：`luyuan-cpp/lingfu-duiyi-art-backup` 分支 `art/lingfu-duiyi` 提交 `bbcf454d1637d1060a124f9ce53f4f70bdee365d`（静态 772/772 全通过，动作 239/456 已封包目验，尚缺 217 套动作待 Codex 额度于美东 12 月 7 日 22:52:56 重置后补齐）。
+- **美术源私库进展**：`art/` 当前已同步 `luyuan-cpp/lingfu-duiyi-art-backup@bbcf454d`（静态 772/772 全通过）；另实查上游美术备份已推进至 `d6d2d80f`（累计 **313/456** 套角色动作封包通过，剩余 143 套动作待 Codex 侧收尾后统一增量合入 `art/`）。
 - **平台服上游基线**：`luyuan-cpp/xuanming-server-mmo` `main` 提交 `921f7e89ce37e5382bf6974b1b87fd76a054f088`（零修改任何上游文件）。
 
 ## 2. 已完成并实机验证的功能项
@@ -27,7 +27,11 @@
   - **免费战术深度**：4 枚免费单槽道印（`破阵锐印/固阵守印/聚息援印/玄镜映印`）+ 5 套免费阵法（`天覆金/地载土/风扬木/云垂水/虎翼火`）+ 7 套三合一免费流派预设（`/api/v1/loadouts*`）+ 3/6/9 回合五行相生合击 + 战前 15 秒明牌变阵/高阶同步暗 Ban + 首领提前一整轮点名重劈与 `defend_guard` 化劲破绽（+25% 易伤）+ 公平轮换双模式（`stance_shift` 两回合易势 / `escort_rescue` 护卫防误杀）+ 5 人竞技池拒收 4 黑与 500 分差上限护栏；
   - **高曝光 0 数值拉收货架**：鎏金剪纸动效卡框、全桌共享斩杀终结演出（金蟾镇印/万剑归宗）、棋盘角招财桌宠（三足金蟾/聚宝盆）、全桌招财红包雨/仙茶耗材（`/api/v1/social/celebrate`，周软顶防挂机）、4 卷永不过期书架手记（一键全领+满卷自动顺延）、0 打卡轻享月/季卡（开卡直赠灵玉 + 每周 3 次高端外观试用 `/api/v1/trials/start`）与每周 14 次池自愿激励视频；
   - **Unity 客户端表现与自检升级**：主场景接入 4 个带实图的点击手牌槽（出牌播报人物台词）、首领点名预告/易势/破绽横幅、化劲守势/模式切换/招财桌宠/红包雨按钮，`Unity.exe -batchmode` 退出码 **0**（121/121 卡牌小传、4 手牌槽、46/46 九宫格、v2 协议往返全 `ok: true`），跨仓生产模式 E2E 全部 9 阶段 `ALL_PASSED`。
-- [x] **跨仓真实全栈生产模式 E2E 联调全通**：`python ./tools/e2e_fullstack_test.py` 在 `LF_ENV=production` 下启动真实编译双服，全部 9 阶段断言 `ALL_PASSED`（含弱密钥拒启、CORS、无签名 401、商业化全闭环、1 人单刷秒开+首领重劈化劲破绽+红包雨 / 2 人原子整队+3 散人补位 5 人共斗+重连 / 1v1 PvP 战前 15 秒暗 Ban / 护卫救援真实 WebSocket 对局、进程重启原子持久化与重复结算幂等）。
+- [x] **v3 完整长线玩法、社交闭环与客户端 5 页签/31 套 FX 逐帧播放器全栈落地**：
+  - **十层《五行幻境》轻肉鸽周常爬塔（平台服 + 战斗服双端权威）**：15 枚局内五行符印（5 行 × 3 档：凡/灵/仙，出塔/重开即清空，0 局外永久数值溢出）、10 层首通位图、通关后确定性三选一符印、服务端防篡改注入层数与符印（`POST /api/v1/tower/{start,launch_floor,pick_sigil}`、`GET /api/v1/tower/{state,leaderboard}`）、战斗服层数血攻盾动态缩放与 15 符印确定性物理生效、Top-20 周最速榜并持久化；
+  - **完整社交、系统邮件、免费 5 连开包、6 关教学与论道 Elo 榜**：好友申请/同意/私聊/切磋邀战（`/api/v1/friends/*`、`/api/v1/chat/*`）、新号自动派发欢迎邮件与一键幂等领奖（`/api/v1/mail/*`）、纯游玩赠送 5 连免费开包（`/api/v1/packs/open`，溢出自动分解尘灰、硬校验 `paid_gacha == false` 严禁商城卖卡包）、6 关新手教学进度（`/api/v1/tutorial/*`）及仅限 PvP 竞技局变动 Elo 的论道榜（`/api/v1/rank/leaderboard`），全部随 `LF_STATE_FILE` 原子持久化；
+  - **战斗服 31 套 FX 事件钩子 + Unity 7000 客户端 5 页签交互与真实帧动画播放器**：战斗快照新增 `last_fx_key`；客户端新增 `LingfuSpriteSheetAnimator.cs`，由 `LingfuSceneBuilder` 烘焙全部 **31** 套已验收 FX 图集（顶左坐标自动转 Unity 底左 UV，零运行期磁盘 IO，全平台/WebGL 原生安全），主场景落地「对弈棋盘 / 收藏构筑(121卡+7配装) / 幻境教学(10层爬塔+6关教学) / 良心阁开包(0数值商城+5连免费开包) / 社交榜单(一键领邮+Elo榜)」5 大交互页签；真实 `Unity.exe -batchmode` 退出码 **0**（`fx_clips_bound: 31`、`ui_tabs_wired: 5`、`fx_animator_wired: true`、`nine_slice_verified: 46/46`、`cards_lore_verified: 121/121`、`cdn_boot_bytes: 2.57 MiB < 4 MiB`，全项 `ok: true`）；
+  - **跨仓真实全栈生产模式 10 阶段 E2E 全通**：`python ./tools/e2e_fullstack_test.py` 在 `LF_ENV=production` 下全部 10 阶段断言 `ALL_PASSED`（含五行幻境真实 WS+FX+三选一符印、好友私聊切磋邀战、一键领邮、免费 5 连开包、6 关教学、Elo 论道榜及进程重启后全量 v3 持久化核验）。
 
 ## 3. 换电脑一键接续步骤
 
@@ -55,6 +59,6 @@ LF_SHARED_SECRET="<32位以上随机密钥>" LF_PUBLIC_WS_URL="wss://your-domain
 
 ## 4. 后续接续待办
 
-- **剩余 217 套角色动作补齐（Codex 侧）**：待美东 **12 月 7 日 22:52:56** 生图额度重置并完成剩余 217 套动作验收后，拉取最新 `luyuan-cpp/lingfu-duiyi-art-backup` 并运行 `python ./tools/slim_art_from_backup.py --source <art-backup-dir>` 一键增量合入 `art/` 并推送。
+- **剩余 143 套角色动作补齐（Codex 侧）**：上游 `luyuan-cpp/lingfu-duiyi-art-backup` 已从 239/456 推进至 **313/456**；待剩余 143 套动作全量验收后，拉取最新备份并运行 `python ./tools/slim_art_from_backup.py --source <art-backup-dir>` 一键增量合入 `art/` 并推送。
 - **真机与多渠道 SDK 签收**：在 PC（Steam/WeGame）、移动/鸿蒙及微信/抖音小游戏真机环境核验包体、帧率与渠道正式支付/登录回调。
 - **后续新增 UI/美术作图规范**：优先调用本机多 Key 轮换脚本 `%LOCALAPPDATA%\DaoGameImageApi\Invoke-ImageApi.ps1`（锁定 `gpt-image-2.6-sunburst` + `max` 画质，汇报四项来源与 `.generation.json` 回执；全部 Key 失效时转交 Codex 仅作图切图）。

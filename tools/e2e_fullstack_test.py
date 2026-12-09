@@ -166,11 +166,11 @@ def main() -> None:
         lobby_exe = tmp / ("lf-lobby.exe" if os.name == "nt" else "lf-lobby")
         state_file = tmp / "lf_lobby_state.json"
 
-        print("[1/9] Compiling lf-battle & lf-lobby...")
+        print("[1/10] Compiling lf-battle & lf-lobby...")
         subprocess.run(["go", "build", "-o", str(battle_exe), "./cmd/lf-battle"], cwd=ROOT / "server-battle", check=True)
         subprocess.run(["go", "build", "-o", str(lobby_exe), "./cmd/lf-lobby"], cwd=ROOT / "server-platform" / "go" / "lf_lobby", check=True)
 
-        print("[2/9] Verifying LF_ENV=production weak-secret rejection...")
+        print("[2/10] Verifying LF_ENV=production weak-secret rejection...")
         bad_env = {**os.environ, "LF_ENV": "production", "LF_SHARED_SECRET": "dev-weak", "LF_LOBBY_ADDR": f":{LOBBY_PORT}"}
         res_bad = subprocess.run([str(lobby_exe)], env=bad_env, capture_output=True, text=True, timeout=5)
         assert res_bad.returncode != 0, "Expected production weak secret to fail startup"
@@ -192,7 +192,7 @@ def main() -> None:
             wait_health(BATTLE_PORT, "lf-battle")
             wait_health(LOBBY_PORT, "lf-lobby")
 
-            print("[3/9] Verifying CORS preflight, unsigned 401 guards, fair-play audit & 121-card catalog...")
+            print("[3/10] Verifying CORS preflight, unsigned 401 guards, fair-play audit & 121-card catalog...")
             for port, path in ((LOBBY_PORT, "/api/v1/store/catalog"), (BATTLE_PORT, "/healthz")):
                 st, hdrs, _ = http_req(port, "OPTIONS", path)
                 assert st == 204 and hdrs.get("access-control-allow-origin") == "*", f"CORS failed on {port}"
@@ -210,7 +210,7 @@ def main() -> None:
             _, _, cat = http_req(LOBBY_PORT, "GET", "/api/v1/catalog/cards")
             assert cat["total_cards"] == 121 and len(cat["cards"]) == 121
 
-            print("[4/9] Verifying multi-channel login, cloudsave 409 conflict & 30-card deck rules...")
+            print("[4/10] Verifying multi-channel login, cloudsave 409 conflict & 30-card deck rules...")
             p1, t1, _ = login("e2e_1", "沈青岚队长", "wechat_minigame")
             p2, t2, _ = login("e2e_2", "苏小铃队友", "steam")
             p3, t3, _ = login("e2e_3", "胡百草鸿蒙", "harmony")
@@ -227,7 +227,7 @@ def main() -> None:
             }, t1)
             assert st_bad_deck == 400, "Expected non-collectible deck rejected"
 
-            print("[5/9] Verifying conscientious monetization (ad-free skip, DLC sharing, Spring resonance, 8.5-off series, never-expiring pass, reservoir)...")
+            print("[5/10] Verifying conscientious monetization (ad-free skip, DLC sharing, Spring resonance, 8.5-off series, never-expiring pass, reservoir)...")
             # Permanent ad-free card + receipt idempotency + voluntary ad skip
             st, _, buy1 = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {"item_id": "ad_free_forever_card", "currency": "cash", "receipt_id": "e2e_rcpt_1"}, t1)
             assert st == 200 and not buy1["idempotent"] and buy1["combat_bonus"] == 0
@@ -278,7 +278,7 @@ def main() -> None:
             }, t1)
             assert st_4in5 == 400, f"Expected 400 rejecting 4-stack in 5p arena_table, got {st_4in5}"
 
-            print("[6/9] Real WS Scenario A: 1-Player Instant Solo Raid (board-05 DLC, mulligan, 借气符, hero power, adventure reroll+choose, settle)...")
+            print("[6/10] Real WS Scenario A: 1-Player Instant Solo Raid (board-05 DLC, mulligan, 借气符, hero power, adventure reroll+choose, settle)...")
             st, _, rm1_resp = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/create", {"mode": "coop_raid", "board_id": "board-05", "boss_id": "enemy-05"}, t1)
             assert st == 200 and "board-05" in rm1_resp["room"]["shared_dlc_boards"]
             rm1_code = rm1_resp["room"]["room_code"]
@@ -314,7 +314,7 @@ def main() -> None:
             ws1.close()
             time.sleep(0.35)
 
-            print("[7/9] Real WS Scenario B: 2-Player Atomic Squad + 3 Solo Backfill -> 5-Player Elastic Co-op Raid + Reconnect + Settle...")
+            print("[7/10] Real WS Scenario B: 2-Player Atomic Squad + 3 Solo Backfill -> 5-Player Elastic Co-op Raid + Reconnect + Settle...")
             st, _, m1 = http_req(LOBBY_PORT, "POST", "/api/v1/match/enqueue", {
                 "mode": "coop_raid", "target_players": 5, "squad_player_ids": [p1, p2], "board_id": "board-01", "boss_id": "enemy-01", "auto_start": True,
                 "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle"
@@ -352,7 +352,7 @@ def main() -> None:
             for w in sockets5:
                 w.close()
 
-            print("[8/9] Real WS Scenario C: 2-Player PvP Prep Dark-Ban + 3 vs 4+借气符 + Escort Rescue & Red-Packet Rain...")
+            print("[8/10] Real WS Scenario C: 2-Player PvP Prep Dark-Ban + 3 vs 4+借气符 + Escort Rescue & Red-Packet Rain...")
             st, _, pvp_c = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/create", {"mode": "duel_pvp", "board_id": "board-02", "enable_prep": True, "ban_slots": 2}, t1)
             pvp_code = pvp_c["room"]["room_code"]
             st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/join", {"room_code": pvp_code}, t2)
@@ -392,7 +392,72 @@ def main() -> None:
             we.send_json({"type": "concede"})
             we.close()
 
-            print("[9/9] Real lf-lobby process restart persistence & idempotent duplicate settle verification...")
+            print("[9/10] Verifying v3 Meta Loops: 10-Floor Wuxing Tower WS+FX+Sigil, Friends/Chat/DuelInvite, Mail, Free 5-Card Pack, 6-Stage Tutorial & Elo Rank...")
+            # Welcome Mail 1-click claim -> Free 5-Card Pack open (never paid gacha!)
+            st, _, mail_list = http_req(LOBBY_PORT, "GET", "/api/v1/mail/list", token=t1)
+            assert st == 200 and mail_list["unclaimed_count"] >= 2
+            st, _, mail_claim = http_req(LOBBY_PORT, "POST", "/api/v1/mail/claim", {"mail_id": "all"}, t1)
+            assert st == 200 and mail_claim["packs_added"] >= 3 and mail_claim["combat_bonus"] == 0
+            st, _, pack_open = http_req(LOBBY_PORT, "POST", "/api/v1/packs/open", {"pack_style": "pack-01"}, t1)
+            assert st == 200 and not pack_open["paid_gacha"] and pack_open["combat_bonus"] == 0 and len(pack_open["revealed_cards"]) == 5
+
+            # 6-Stage Tutorial completion (stage 1..2 + idempotency)
+            st, _, tut1 = http_req(LOBBY_PORT, "POST", "/api/v1/tutorial/complete", {"stage": 1}, t1)
+            assert st == 200 and not tut1["already_completed"] and tut1["packs_added"] == 1
+            st, _, tut1_dup = http_req(LOBBY_PORT, "POST", "/api/v1/tutorial/complete", {"stage": 1}, t1)
+            assert st == 200 and tut1_dup["already_completed"] and tut1_dup["packs_added"] == 0
+            st, _, tut2 = http_req(LOBBY_PORT, "POST", "/api/v1/tutorial/complete", {"stage": 2}, t1)
+            assert st == 200 and tut2["cleared_mask"] == 3
+
+            # Friends request -> accept -> private chat -> friendly duel invite
+            st, _, fr = http_req(LOBBY_PORT, "POST", "/api/v1/friends/request", {"target_player_id": p2}, t1)
+            assert st == 200 and fr["request"]["request_id"]
+            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/friends/respond", {"request_id": fr["request"]["request_id"], "accept": True}, t2)
+            assert st == 200
+            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/chat/send", {"to_player_id": p2, "content": "新春共弈一局？"}, t1)
+            assert st == 200
+            st, _, dinv = http_req(LOBBY_PORT, "POST", "/api/v1/friends/invite_duel", {"to_player_id": p2, "mode": "duel_pvp"}, t1)
+            assert st == 200 and dinv["room"]["room_code"]
+            st, _, chist = http_req(LOBBY_PORT, "GET", f"/api/v1/chat/history?peer_id={urllib.parse.quote(p1)}", token=t2)
+            assert st == 200 and len(chist["messages"]) == 2
+
+            # Ranked Elo Leaderboard check (p1 beat p2 in Scenario C duel_pvp!)
+            st, _, rk = http_req(LOBBY_PORT, "GET", "/api/v1/rank/leaderboard", token=t1)
+            assert st == 200 and rk["entries"][0]["player_id"] == p1 and rk["entries"][0]["rating"] == 1224
+
+            # 10-Floor 《五行幻境》 Tower live WS battle + FX hook verification + floor clear + 3-choice sigil pick!
+            st, _, tw_start = http_req(LOBBY_PORT, "POST", "/api/v1/tower/start", {}, t1)
+            assert st == 200 and tw_start["tower"]["current_floor"] == 1
+            st, _, tw_launch = http_req(LOBBY_PORT, "POST", "/api/v1/tower/launch_floor", {
+                "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle"
+            }, t1)
+            assert st == 200 and tw_launch["tower_floor"] == 1
+            tw_rm = tw_launch["room"]
+            wtw = MiniWS(f"{tw_rm['battle_ws_url']}?room_id={tw_rm['room_id']}&player_id={urllib.parse.quote(p1)}&token={tw_rm['members'][0]['battle_token']}")
+            tw_snap = wtw.recv_json()
+            assert tw_snap["mode"] == "wuxing_tower" and tw_snap["tower_floor"] == 1 and tw_snap["last_fx_key"] == "turn"
+            wtw.send_json({"type": "mulligan", "replace_indices": []})
+            tw_b = wtw.recv_json()
+            assert tw_b["phase"] == "battle"
+            wtw.send_json({"type": "defend_guard"})
+            tw_g = wtw.recv_json()
+            assert tw_g["last_fx_key"] == "shield", f"Expected shield FX key, got {tw_g['last_fx_key']}"
+            wtw.close()
+            # Settle Floor 1 clear -> verify 3 pending sigils -> pick 1 -> advance to Floor 2!
+            tw_settle_raw = json.dumps({
+                "room_id": tw_rm["room_id"], "mode": "wuxing_tower", "player_count": 1, "turns": 2,
+                "tower_floor": 1, "tower_run_id": tw_rm["tower_run_id"], "tower_week_bucket": tw_rm["tower_week_bucket"],
+                "players": [{"player_id": p1, "won": True, "damage_dealt": 20, "cards_played": 3}]
+            }).encode("utf-8")
+            tw_sig = hmac.new(SECRET.encode("utf-8"), tw_settle_raw, hashlib.sha256).hexdigest()
+            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/match/settle", tw_settle_raw, headers={"X-LF-Signature": tw_sig})
+            assert st == 200
+            st, _, tw_st = http_req(LOBBY_PORT, "GET", "/api/v1/tower/state", token=t1)
+            assert st == 200 and len(tw_st["tower"]["pending_offer_sigil_ids"]) == 3
+            st, _, tw_pk = http_req(LOBBY_PORT, "POST", "/api/v1/tower/pick_sigil", {"sigil_id": tw_st["tower"]["pending_offer_sigil_ids"][0]}, t1)
+            assert st == 200 and tw_pk["tower"]["current_floor"] == 2 and len(tw_pk["tower"]["active_sigil_ids"]) == 1
+
+            print("[10/10] Real lf-lobby process restart persistence & idempotent duplicate settle verification...")
             p_lobby.terminate()
             p_lobby.wait(timeout=5)
             p_lobby = subprocess.Popen([str(lobby_exe)], env=lobby_env)
@@ -400,8 +465,12 @@ def main() -> None:
 
             st, _, prof_after = http_req(LOBBY_PORT, "GET", "/api/v1/profile", token=t1)
             assert st == 200 and prof_after["ad_free_forever"] and prof_after["cloud_save_version"] == 2
-            assert prof_after["matches_played"] >= 3 and prof_after["matches_won"] >= 1
+            assert prof_after["matches_played"] >= 4 and prof_after["matches_won"] >= 2
             assert prof_after["active_pass_volume_id"] == "pass_vol2_qingcheng_jade"
+            assert prof_after["tutorial_cleared_mask"] == 3 and prof_after["rating"] == 1224
+            assert prof_after["tower"]["current_floor"] == 2 and len(prof_after["tower"]["active_sigil_ids"]) == 1
+            st, _, fr_after = http_req(LOBBY_PORT, "GET", "/api/v1/friends/list", token=t1)
+            assert st == 200 and len(fr_after["friends"]) == 1 and fr_after["friends"][0]["player_id"] == p2
 
             # Replay settle for rm1_id with valid HMAC signature -> MUST be idempotent=true
             replay_raw = json.dumps({"room_id": rm1["room_id"], "mode": "coop_raid", "player_count": 1, "players": [{"player_id": p1, "won": True}]}).encode("utf-8")
