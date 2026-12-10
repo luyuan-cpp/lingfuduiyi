@@ -29,6 +29,16 @@ services:
       LF_BATTLE_PUBLIC_WS_URL: "${LF_PUBLIC_WS_URL:-wss://example.com}"
       LF_SHARED_SECRET: "${LF_SHARED_SECRET:?Set 32+ char LF_SHARED_SECRET}"
       LF_STATE_FILE: "/data/lf_lobby_state.json"
+      # Production channel payment receipt verification credentials (leave empty to disable unused channels)
+      LF_PAYMENT_SIGNING_SECRET: "${LF_PAYMENT_SIGNING_SECRET:-}"
+      LF_WECHAT_PAY_APPKEY: "${LF_WECHAT_PAY_APPKEY:-}"
+      LF_DOUYIN_PAY_SALT: "${LF_DOUYIN_PAY_SALT:-}"
+      LF_STEAM_WEB_API_KEY: "${LF_STEAM_WEB_API_KEY:-}"
+      LF_STEAM_APP_ID: "${LF_STEAM_APP_ID:-}"
+      LF_APPLE_BUNDLE_ID: "${LF_APPLE_BUNDLE_ID:-}"
+      LF_APPLE_API_TOKEN: "${LF_APPLE_API_TOKEN:-}"
+      LF_GOOGLE_PACKAGE_NAME: "${LF_GOOGLE_PACKAGE_NAME:-}"
+      LF_GOOGLE_OAUTH_TOKEN: "${LF_GOOGLE_OAUTH_TOKEN:-}"
     volumes:
       - lf_lobby_data:/data
     ports:

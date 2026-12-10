@@ -123,13 +123,13 @@ def scale_animation_json(data: Any, scale: float) -> Any:
             return {k: (int(round(v * scale)) if k in ("x", "y", "w", "h", "width", "height") and isinstance(v, (int, float)) else v) for k, v in obj.items()}
         return obj
 
-    for key in ("sheetSize", "atlasSize", "sourceSize", "frameSize"):
+    for key in ("sheetSize", "atlasSize", "atlasCanvas", "sourceSize", "frameSize"):
         if key in out:
             out[key] = scale_xy(out[key])
     if isinstance(out.get("frames"), list):
         for fr in out["frames"]:
             if isinstance(fr, dict):
-                for rk in ("rect", "atlasRect", "sheetRect", "sourceRect", "frameRect"):
+                for rk in ("rect", "atlasRect", "atlasRectTopLeft", "atlasRectBottomLeft", "sheetRect", "sourceRect", "frameRect"):
                     if rk in fr:
                         fr[rk] = scale_xy(fr[rk])
     out["runtimeScaleFromMaster"] = round(scale, 6)

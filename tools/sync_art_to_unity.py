@@ -32,6 +32,8 @@ SYNC_SUBDIRS = [
     "cards/atlases",
     "characters",
     "fx",
+    "animations",
+    "audio",
 ]
 
 
@@ -99,7 +101,7 @@ def main() -> None:
         for p in sorted(sdir.rglob("*")):
             if not p.is_file():
                 continue
-            if p.suffix.lower() not in (".png", ".jpg", ".json"):
+            if p.suffix.lower() not in (".png", ".jpg", ".json", ".wav"):
                 continue
             rel = p.relative_to(ART_DIR).as_posix()
             changed, sz = copy_if_changed(p, CLIENT_ART_DIR / rel)

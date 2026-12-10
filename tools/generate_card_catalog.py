@@ -152,8 +152,11 @@ def build_cards() -> list[dict]:
                 rarity = "legendary" if idx >= 13 else ("rare" if idx >= 9 else "common")
             attack = max(1, cost + (1 if faction == "f01" else 0) - (1 if idx % 4 == 0 else 0))
             health = max(1, cost + 1 + (1 if faction == "f03" else 0))
-            taunt = idx in (3, 8, 9, 15)
-            rush = (faction == "f01" and idx in (2, 4, 6, 13))
+            taunt = idx in (3, 8, 9, 15) or (faction == "neutral" and idx == 2)
+            rush = (faction == "f01" and idx in (2, 4, 6, 13)) or (faction == "f02" and idx == 2)
+            if faction == "neutral" and idx == 1:
+                attack = 2
+                health = 1
             if idx % 5 == 0:
                 effect = "battlecry_draw"
                 effect_value = 1
@@ -198,7 +201,7 @@ def build_cards() -> list[dict]:
                     effect_value = 2
                 elif idx == 7:
                     effect = "aoe_damage"
-                    effect_value = 3
+                    effect_value = 4
                 else:
                     effect = "damage"
                     effect_value = 2 + cost
@@ -211,8 +214,12 @@ def build_cards() -> list[dict]:
                     effect_value = 3 + cost
             else:
                 if idx % 3 == 0:
-                    effect = "draw"
-                    effect_value = 2 if cost >= 3 else 1
+                    if cost <= 2:
+                        effect = "armor_and_draw"
+                        effect_value = 2
+                    else:
+                        effect = "draw"
+                        effect_value = 4 if cost >= 7 else (3 if cost >= 5 else 2)
                 elif idx % 3 == 1:
                     effect = "heal_team"
                     effect_value = 2 + cost
@@ -220,10 +227,13 @@ def build_cards() -> list[dict]:
                     effect = "damage"
                     effect_value = 1 + cost
         elif ctype == "relic":
-            cost = min(6, 2 + idx)
+            if faction == "neutral":
+                cost = min(6, 1 + idx)
+            else:
+                cost = min(6, 2 + idx)
             rarity = "rare" if idx >= 2 else "common"
-            attack = 2 + (idx % 3)
-            durability = 2 + ((idx + 1) % 2)
+            attack = max(2, (cost + 1) // 2 + 1)
+            durability = 2 if cost <= 3 else (3 if cost <= 5 else 4)
             effect = "equip_relic"
             effect_value = attack
 
@@ -261,23 +271,56 @@ def build_cards() -> list[dict]:
 
 
 def build_starter_decks(cards: list[dict]) -> dict[str, list[str]]:
+    """Build balanced 30-card starter decks (18 minions + 10 spells + 2 relics) per faction."""
     by_faction: dict[str, list[dict]] = {}
     for c in cards:
         if c["collectible"]:
             by_faction.setdefault(c["faction"], []).append(c)
+
+    neut_minions = [c for c in by_faction["neutral"] if c["type"] == "minion" and c["rarity"] != "legendary"]
+    neut_spells = [c for c in by_faction["neutral"] if c["type"] == "spell"]
+    neut_draw = [c for c in neut_spells if c["effect"] == "draw"]
+    neut_utility_spell = neut_draw[0] if neut_draw else neut_spells[0]
+
+    preferred_spells = {
+        "f01": {"collectible-f01-spell-01", "collectible-f01-spell-04", "collectible-f01-spell-06", "collectible-f01-spell-08"},
+        "f02": {"collectible-f02-spell-02", "collectible-f02-spell-03", "collectible-f02-spell-06", "collectible-f02-spell-07"},
+        "f03": {"collectible-f03-spell-01", "collectible-f03-spell-04", "collectible-f03-spell-07", "collectible-f03-spell-08"},
+    }
+
     decks: dict[str, list[str]] = {}
     for f in ("f01", "f02", "f03"):
         deck: list[str] = []
-        non_leg = [c for c in by_faction[f] if c["rarity"] != "legendary"]
-        leg = [c for c in by_faction[f] if c["rarity"] == "legendary"]
-        for c in non_leg[:10]:
+        f_minions = [c for c in by_faction[f] if c["type"] == "minion" and c["rarity"] != "legendary"]
+        f_leg = [c for c in by_faction[f] if c["type"] == "minion" and c["rarity"] == "legendary"]
+        f_spells = [c for c in by_faction[f] if c["type"] == "spell" and c["rarity"] != "legendary"]
+        f_relics = [c for c in by_faction[f] if c["type"] == "relic" and c["rarity"] != "legendary"]
+
+        # 18 minions: 6x2 faction curve + 1 faction legendary + 2x2 neutral + 1 flex neutral minion
+        for idx_pick in (0, 1, 2, 3, 4, 6):
+            c = f_minions[idx_pick]
             deck.extend([c["id"], c["id"]])
-        deck.append(leg[0]["id"])
-        neut_non_leg = [c for c in by_faction["neutral"] if c["rarity"] != "legendary"]
-        for c in neut_non_leg[:4]:
+        sig_leg = [c for c in f_leg if c["id"].endswith("-14")]
+        deck.append((sig_leg[0] if sig_leg else f_leg[-1])["id"])
+        for nc in neut_minions[:2]:
+            deck.extend([nc["id"], nc["id"]])
+        deck.append(neut_minions[3]["id"])
+
+        # 10 spells: 4x2 core faction spells + 2x neutral draw spell
+        chosen_spells = [c for c in f_spells if c["id"] in preferred_spells[f]]
+        for c in chosen_spells[:4]:
             deck.extend([c["id"], c["id"]])
-        deck.append(neut_non_leg[4]["id"])
-        assert len(deck) == 30
+        deck.extend([neut_utility_spell["id"], neut_utility_spell["id"]])
+
+        # 2 relics: 2x primary faction relic
+        deck.extend([f_relics[0]["id"], f_relics[0]["id"]])
+
+        assert len(deck) == 30, f"{f} deck size {len(deck)} != 30"
+        by_id = {c["id"]: c for c in cards}
+        counts: dict[str, int] = {}
+        for cid in deck:
+            counts[cid] = counts.get(cid, 0) + 1
+            assert counts[cid] <= by_id[cid]["max_copies"], f"{f} copy overflow on {cid}"
         decks[f] = deck
     return decks
 

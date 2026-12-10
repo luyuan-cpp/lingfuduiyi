@@ -37,8 +37,26 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 SECRET = "prod-lingfuduiyi-e2e-secret-9876543210abcdef"
+WECHAT_APPKEY = "wx-e2e-midas-prod-key-2026"
+DOUYIN_SALT = "dy-e2e-bytepay-salt-2026"
+PARTNER_SECRET = "partner-e2e-hmac-secret-2026"
 LOBBY_PORT = 19580
 BATTLE_PORT = 19600
+
+
+def sign_wechat(receipt_id: str, player_id: str, product_id: str, amount_cents: int) -> str:
+    msg = f"wechat|{receipt_id}|{player_id}|{product_id}|{amount_cents}".encode("utf-8")
+    return hmac.new(WECHAT_APPKEY.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+
+
+def sign_douyin(receipt_id: str, player_id: str, product_id: str, amount_cents: int) -> str:
+    parts = sorted([DOUYIN_SALT, receipt_id, player_id, product_id, str(amount_cents)])
+    return hashlib.sha256("&".join(parts).encode("utf-8")).hexdigest()
+
+
+def sign_partner(receipt_id: str, player_id: str, product_id: str, amount_cents: int) -> str:
+    msg = f"partner|{receipt_id}|{player_id}|{product_id}|{amount_cents}".encode("utf-8")
+    return hmac.new(PARTNER_SECRET.encode("utf-8"), msg, hashlib.sha256).hexdigest()
 
 
 def http_req(port: int, method: str, path: str, body: Any = None, token: str = "", headers: dict[str, str] | None = None) -> tuple[int, dict[str, str], Any]:
@@ -238,7 +256,10 @@ def main() -> None:
             "LF_BATTLE_PUBLIC_WS_URL": f"ws://127.0.0.1:{BATTLE_PORT}",
             "LF_SHARED_SECRET": SECRET,
             "LF_STATE_FILE": str(state_file),
-            "LF_PAYMENT_ALLOW_SANDBOX": os.environ.get("LF_PAYMENT_ALLOW_SANDBOX", "true"),
+            "LF_PAYMENT_ALLOW_SANDBOX": "false",
+            "LF_WECHAT_PAY_APPKEY": WECHAT_APPKEY,
+            "LF_DOUYIN_PAY_SALT": DOUYIN_SALT,
+            "LF_PAYMENT_SIGNING_SECRET": PARTNER_SECRET,
         }
 
         p_battle = subprocess.Popen([str(battle_exe)], env=battle_env)
@@ -282,19 +303,41 @@ def main() -> None:
             }, t1)
             assert st_bad_deck == 400, "Expected non-collectible deck rejected"
 
-            print("[5/11] Verifying conscientious monetization (ad-free skip, DLC sharing, Spring resonance, 8.5-off series, never-expiring pass, reservoir)...")
-            # Permanent ad-free card + receipt idempotency + voluntary ad skip
-            st, _, buy1 = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {"item_id": "ad_free_forever_card", "currency": "cash", "receipt_id": "e2e_rcpt_1"}, t1)
-            assert st == 200 and not buy1["idempotent"] and buy1["combat_bonus"] == 0
-            st, _, buy1_dup = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {"item_id": "ad_free_forever_card", "currency": "cash", "receipt_id": "e2e_rcpt_1"}, t1)
+            print("[5/11] Verifying strict production channel payment verification & conscientious monetization...")
+            # Production MUST reject unverified/unsigned cash receipts & forged signatures (403)
+            st_unv, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {"item_id": "ad_free_forever_card", "currency": "cash", "receipt_id": "forged_0"}, t1)
+            assert st_unv == 403, f"Expected 403 rejecting unverified production cash receipt, got {st_unv}"
+            st_bad_sig, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {
+                "item_id": "ad_free_forever_card", "currency": "cash", "receipt_id": "forged_1",
+                "payment_provider": "wechat_minigame", "receipt_signature": "deadbeef"
+            }, t1)
+            assert st_bad_sig == 403, f"Expected 403 rejecting forged WeChat signature, got {st_bad_sig}"
+
+            # Permanent ad-free card via real WeChat Midas HMAC-SHA256 + receipt idempotency + voluntary ad skip
+            wx_sig1 = sign_wechat("e2e_rcpt_1", p1, "ad_free_forever_card", 1200)
+            st, _, buy1 = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {
+                "item_id": "ad_free_forever_card", "currency": "cash", "receipt_id": "e2e_rcpt_1",
+                "payment_provider": "wechat_minigame", "receipt_signature": wx_sig1
+            }, t1)
+            assert st == 200 and not buy1["idempotent"] and buy1["verified_provider"] == "wechat_minigame" and buy1["combat_bonus"] == 0
+            st, _, buy1_dup = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {
+                "item_id": "ad_free_forever_card", "currency": "cash", "receipt_id": "e2e_rcpt_1",
+                "payment_provider": "wechat_minigame", "receipt_signature": wx_sig1
+            }, t1)
             assert st == 200 and buy1_dup["idempotent"]
             st, _, ad_res = http_req(LOBBY_PORT, "POST", "/api/v1/ads/reward", {"placement_id": "post_match_jade_double", "user_opt_in": True}, t1)
             assert st == 200 and ad_res["ad_skipped_by_card"] and ad_res["combat_bonus"] == 0
 
-            # Host buys DLC board-05 + friend gifts Spring Fortune theme -> equip
-            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {"item_id": "dlc_spring_jade_realm", "currency": "cash", "receipt_id": "e2e_rcpt_dlc"}, t1)
+            # Host buys DLC board-05 (Partner HMAC) + friend gifts Spring Fortune theme (Douyin SHA-256) -> equip
+            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {
+                "item_id": "dlc_spring_jade_realm", "currency": "cash", "receipt_id": "e2e_rcpt_dlc",
+                "payment_provider": "harmony", "receipt_signature": sign_partner("e2e_rcpt_dlc", p1, "dlc_spring_jade_realm", 1200)
+            }, t1)
             assert st == 200
-            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {"item_id": "board_theme_spring_wealth", "currency": "cash", "receipt_id": "e2e_rcpt_gift", "gift_to_player_id": p1}, t2)
+            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {
+                "item_id": "board_theme_spring_wealth", "currency": "cash", "receipt_id": "e2e_rcpt_gift", "gift_to_player_id": p1,
+                "payment_provider": "douyin_minigame", "receipt_signature": sign_douyin("e2e_rcpt_gift", p2, "board_theme_spring_wealth", 1800)
+            }, t2)
             assert st == 200
             st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/cosmetics/equip", {"slot": "board_theme", "item_id": "board_theme_spring_wealth"}, t1)
             assert st == 200
@@ -305,7 +348,11 @@ def main() -> None:
             assert "board_theme_spring_wealth" not in quote["missing_item_ids"]
             st_mm, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {"series_id": "spring_wealth_series", "quoted_price_cents": 1, "currency": "cash"}, t1)
             assert st_mm == 409, "Expected 409 on stale series quote"
-            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {"series_id": "spring_wealth_series", "quoted_price_cents": quote["discounted_cents"], "currency": "cash", "receipt_id": "e2e_rcpt_series"}, t1)
+            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {
+                "series_id": "spring_wealth_series", "quoted_price_cents": quote["discounted_cents"], "currency": "cash",
+                "receipt_id": "e2e_rcpt_series", "payment_provider": "wechat_minigame",
+                "receipt_signature": sign_wechat("e2e_rcpt_series", p1, "spring_wealth_series", quote["discounted_cents"])
+            }, t1)
             assert st == 200
 
             # Multi-volume never-expiring pass bookshelf (4 volumes) + reservoir claim + Light Card 90d trial + 7 loadouts + 4-stack rejection
@@ -319,7 +366,10 @@ def main() -> None:
                 "slot": 7, "name": "破阵双绝", "deck_id": "starter-f01", "seal_id": "seal_pierce", "formation_id": "form_fire", "activate": True
             }, t1)
             assert st == 200
-            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {"item_id": "light_card_90d", "currency": "cash", "receipt_id": "e2e_rcpt_lc90"}, t1)
+            st, _, _ = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {
+                "item_id": "light_card_90d", "currency": "cash", "receipt_id": "e2e_rcpt_lc90",
+                "payment_provider": "wechat_minigame", "receipt_signature": sign_wechat("e2e_rcpt_lc90", p1, "light_card_90d", 4800)
+            }, t1)
             assert st == 200
             st, _, tr = http_req(LOBBY_PORT, "POST", "/api/v1/trials/start", {"item_id": "finisher_gold_toad"}, t1)
             assert st == 200 and tr["weekly_trials_remaining"] == 2

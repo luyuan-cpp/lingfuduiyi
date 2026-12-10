@@ -63,8 +63,10 @@ def pack_group(rel: str) -> str:
         return "remote-boards-scenes"
     if rel.startswith("cards/"):
         return "remote-cards-art"
-    if rel.startswith(("characters/", "fx/")):
+    if rel.startswith(("characters/", "fx/", "animations/")):
         return "remote-characters-fx"
+    if rel.startswith("audio/"):
+        return "remote-audio-pack"
     return "remote-ui-extended"
 
 
