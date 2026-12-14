@@ -92,7 +92,9 @@ def main() -> None:
 
     synced = []
     copied = 0
+    removed = 0
     total_bytes = 0
+    expected_rels: set[str] = {"ui/controls/nine_slice_borders.json", "art_sync_manifest.json"}
 
     for sub in SYNC_SUBDIRS:
         sdir = ART_DIR / sub
@@ -104,17 +106,39 @@ def main() -> None:
             if p.suffix.lower() not in (".png", ".jpg", ".json", ".wav"):
                 continue
             rel = p.relative_to(ART_DIR).as_posix()
+            expected_rels.add(rel)
             changed, sz = copy_if_changed(p, CLIENT_ART_DIR / rel)
             if changed:
                 copied += 1
             total_bytes += sz
             synced.append({"path": rel, "bytes": sz, "sha256": sha256_file(CLIENT_ART_DIR / rel)})
 
+    # Remove stale synced files (e.g. superseded animation folders) while keeping Unity .meta files for live assets
+    for sub in SYNC_SUBDIRS:
+        dst_sub = CLIENT_ART_DIR / sub
+        if not dst_sub.exists():
+            continue
+        for p in sorted(dst_sub.rglob("*"), reverse=True):
+            if p.is_dir():
+                if not any(p.iterdir()):
+                    p.rmdir()
+                continue
+            if p.suffix == ".meta":
+                target = p.with_suffix("")
+                if not target.exists():
+                    p.unlink()
+                continue
+            rel = p.relative_to(CLIENT_ART_DIR).as_posix()
+            if rel not in expected_rels:
+                p.unlink()
+                removed += 1
+
     ns_count = emit_nine_slice_borders()
     manifest = {
         "schema": "lingfuduiyi.unity-art-sync.v1",
         "total_files": len(synced),
         "copied_files": copied,
+        "removed_stale_files": removed,
         "total_bytes": total_bytes,
         "total_mib": round(total_bytes / 1048576, 2),
         "nine_slice_borders_count": ns_count,
@@ -123,7 +147,7 @@ def main() -> None:
     (CLIENT_ART_DIR / "art_sync_manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    print(f"SYNC_OK files={len(synced)} copied={copied} size={manifest['total_mib']}MiB nine_slice={ns_count}")
+    print(f"SYNC_OK files={len(synced)} copied={copied} removed={removed} size={manifest['total_mib']}MiB nine_slice={ns_count}")
 
 
 if __name__ == "__main__":

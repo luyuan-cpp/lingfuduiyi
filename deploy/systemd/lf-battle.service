@@ -1,0 +1,21 @@
+[Unit]
+Description=Lingfu Duiyi Authoritative Battle Server (lf-battle)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lingfu
+Group=lingfu
+WorkingDirectory=/opt/lingfuduiyi/server-battle
+EnvironmentFile=/etc/lingfuduiyi/battle.env
+ExecStart=/opt/lingfuduiyi/bin/lf-battle
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

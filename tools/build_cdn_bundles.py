@@ -63,7 +63,20 @@ def pack_group(rel: str) -> str:
         return "remote-boards-scenes"
     if rel.startswith("cards/"):
         return "remote-cards-art"
-    if rel.startswith(("characters/", "fx/", "animations/")):
+    if rel.startswith("animations/"):
+        ent = rel.split("/", 2)[1]
+        if ent.startswith(("hero-", "enemy-")):
+            return "remote-characters-fx"
+        if ent.startswith("collectible-f01-"):
+            return "remote-anim-minions-f01"
+        if ent.startswith("collectible-f02-"):
+            return "remote-anim-minions-f02"
+        if ent.startswith("collectible-f03-"):
+            return "remote-anim-minions-f03"
+        if ent.startswith("collectible-"):
+            return "remote-anim-minions-neutral"
+        return "remote-anim-tokens-classic"
+    if rel.startswith(("characters/", "fx/")):
         return "remote-characters-fx"
     if rel.startswith("audio/"):
         return "remote-audio-pack"

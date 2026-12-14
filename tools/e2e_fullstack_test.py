@@ -619,6 +619,54 @@ def main() -> None:
             _ = wai.recv_json()
             wai.close()
 
+            print("[12/12] Custom PVE Tactical Template (6-char share code -> live WS boss scaling) & Signed Refund Revocation...")
+            st, _, tpl_c = http_req(LOBBY_PORT, "POST", "/api/v1/pve/templates", {
+                "name": "主播新春虚晃试炼",
+                "boss_id": "enemy-05",
+                "boss_hp_pct": 150,
+                "boss_atk_pct": 110,
+                "boss_personality": "feint",
+                "feint_rate_pct": 40,
+                "enable_free_llm_advisor": True,
+                "enable_spring_easter_egg": True,
+            }, t1)
+            assert st == 200 and len(tpl_c["share_code"]) == 6, f"custom PVE create failed: {st} {tpl_c}"
+            share_code = tpl_c["share_code"]
+            st, _, tpl_q = http_req(LOBBY_PORT, "GET", f"/api/v1/pve/templates?code={share_code}", token=t2)
+            assert st == 200 and tpl_q["lookup_template"]["share_code"] == share_code
+            st, _, cp_c = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/create", {"pve_template_code": share_code}, t2)
+            assert st == 200 and cp_c["room"]["custom_pve"]["share_code"] == share_code
+            st, _, cp_s = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/start", {
+                "room_code": cp_c["room"]["room_code"],
+                "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle",
+            }, t2)
+            assert st == 200
+            cp_rm = cp_s["room"]
+            wcp = MiniWS(f"{cp_rm['battle_ws_url']}?room_id={cp_rm['room_id']}&player_id={urllib.parse.quote(p2)}&token={cp_rm['members'][0]['battle_token']}")
+            cp_snap = wcp.recv_json()
+            assert cp_snap["custom_pve_code"] == share_code and cp_snap["boss"]["boss_id"] == "enemy-05"
+            assert "新春工坊彩蛋" in cp_snap.get("last_celebration_banner", "")
+            wcp.send_json({"type": "concede"})
+            _ = wcp.recv_json()
+            wcp.close()
+
+            # Verify signed refund_revoke cleanly revokes gifted/purchased item on recipient
+            rev_rc = "rc_e2e_revoke_01"
+            rev_sig = sign_partner(rev_rc, p1, "frame_spring_lantern", 300)
+            st, _, buy_rev = http_req(LOBBY_PORT, "POST", "/api/v1/store/purchase", {
+                "item_id": "frame_spring_lantern",
+                "currency": "cash",
+                "receipt_id": rev_rc,
+                "payment_provider": "taptap",
+                "receipt_signature": rev_sig,
+                "gift_to_player_id": p2,
+            }, t1)
+            assert st == 200 and "frame_spring_lantern" in buy_rev["granted"]
+            rev_raw = json.dumps({"provider": "taptap", "receipt_id": rev_rc, "reason": "e2e_chargeback"}).encode("utf-8")
+            rev_hmac = hmac.new(SECRET.encode("utf-8"), rev_raw, hashlib.sha256).hexdigest()
+            st, _, rev_resp = http_req(LOBBY_PORT, "POST", "/api/v1/store/refund_revoke", rev_raw, headers={"X-LF-Signature": rev_hmac})
+            assert st == 200 and "frame_spring_lantern" in rev_resp["revoked_items"]
+
             print("ALL_PASSED")
         finally:
             llm_srv.shutdown()

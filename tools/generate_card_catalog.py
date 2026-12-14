@@ -150,10 +150,20 @@ def build_cards() -> list[dict]:
             else:
                 cost = min(8, 1 + (idx - 1) * 7 // 13)
                 rarity = "legendary" if idx >= 13 else ("rare" if idx >= 9 else "common")
-            attack = max(1, cost + (1 if faction == "f01" else 0) - (1 if idx % 4 == 0 else 0))
-            health = max(1, cost + 1 + (1 if faction == "f03" else 0))
-            taunt = idx in (3, 8, 9, 15) or (faction == "neutral" and idx == 2)
-            rush = (faction == "f01" and idx in (2, 4, 6, 13)) or (faction == "f02" and idx == 2)
+            if faction == "f01":
+                attack = max(1, cost + (1 if idx % 3 != 0 else 0))
+                health = max(1, cost + 1)
+            elif faction == "f02":
+                attack = max(1, cost - (1 if idx % 4 == 0 else 0))
+                health = max(1, cost + (1 if idx % 3 == 0 else 0))
+            elif faction == "f03":
+                attack = max(1, cost)
+                health = max(2, cost + 2)
+            else:
+                attack = max(1, cost - (1 if idx % 4 == 0 else 0))
+                health = max(1, cost + 1)
+            taunt = idx in (3, 8, 9, 15) or (faction == "neutral" and idx == 2) or (faction == "f03" and idx == 6)
+            rush = (faction == "f01" and idx in (2, 6, 13)) or (faction == "f02" and idx == 2) or (faction == "f03" and idx == 4)
             if faction == "neutral" and idx == 1:
                 attack = 2
                 health = 1
@@ -195,7 +205,7 @@ def build_cards() -> list[dict]:
             elif faction == "f02":
                 if idx in (2, 4):
                     effect = "armor_and_draw"
-                    effect_value = 2 + cost
+                    effect_value = max(1, cost)
                 elif idx == 5:
                     effect = "draw"
                     effect_value = 2
@@ -204,11 +214,17 @@ def build_cards() -> list[dict]:
                     effect_value = 4
                 else:
                     effect = "damage"
-                    effect_value = 2 + cost
+                    effect_value = 1 + cost
             elif faction == "f03":
-                if idx in (4, 7):
+                if idx == 2:
+                    effect = "armor_and_draw"
+                    effect_value = 2 + cost
+                elif idx in (4, 7):
                     effect = "damage"
                     effect_value = 2 + cost
+                elif idx == 5:
+                    effect = "aoe_damage"
+                    effect_value = 3
                 else:
                     effect = "heal_team"
                     effect_value = 3 + cost
@@ -285,7 +301,7 @@ def build_starter_decks(cards: list[dict]) -> dict[str, list[str]]:
     preferred_spells = {
         "f01": {"collectible-f01-spell-01", "collectible-f01-spell-04", "collectible-f01-spell-06", "collectible-f01-spell-08"},
         "f02": {"collectible-f02-spell-02", "collectible-f02-spell-03", "collectible-f02-spell-06", "collectible-f02-spell-07"},
-        "f03": {"collectible-f03-spell-01", "collectible-f03-spell-04", "collectible-f03-spell-07", "collectible-f03-spell-08"},
+        "f03": {"collectible-f03-spell-02", "collectible-f03-spell-04", "collectible-f03-spell-07", "collectible-f03-spell-08"},
     }
 
     decks: dict[str, list[str]] = {}
