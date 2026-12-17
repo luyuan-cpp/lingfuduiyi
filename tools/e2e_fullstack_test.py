@@ -667,6 +667,153 @@ def main() -> None:
             st, _, rev_resp = http_req(LOBBY_PORT, "POST", "/api/v1/store/refund_revoke", rev_raw, headers={"X-LF-Signature": rev_hmac})
             assert st == 200 and "frame_spring_lantern" in rev_resp["revoked_items"]
 
+            print("[13/13] All 6 New Non-Grindy Modes Live E2E: Draft+Async Ghost, Tower DBG Refine, 1v2/2v2, 3-Min Blitz+Vow, Puzzle Lab+6-Char Code...")
+            # (a) Async Ghost seed by P1 + 15-round 3-pick-1 Draft by P2 -> live WS against P1's real ghost!
+            st, _, dg1 = http_req(LOBBY_PORT, "POST", "/api/v1/draft/start", {"mode": "async_ghost", "faction": "f01"}, t1)
+            assert st == 200 and dg1["entry_fee"] == 0
+            st, _, dl1 = http_req(LOBBY_PORT, "POST", "/api/v1/draft/launch_battle", {
+                "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle",
+            }, t1)
+            assert st == 200
+            st, _, dg2 = http_req(LOBBY_PORT, "POST", "/api/v1/draft/start", {"mode": "draft_ghost", "faction": "f02"}, t2)
+            assert st == 200 and dg2["draft"]["picks_needed"] == 15
+            offers = dg2["draft"]["current_offers"]
+            for _ in range(15):
+                st, _, dp = http_req(LOBBY_PORT, "POST", "/api/v1/draft/pick", {"card_id": offers[0]}, t2)
+                assert st == 200
+                offers = dp["draft"]["current_offers"]
+            assert len(dp["draft"]["picked_card_ids"]) == 30
+            st, _, dl2 = http_req(LOBBY_PORT, "POST", "/api/v1/draft/launch_battle", {
+                "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle",
+            }, t2)
+            assert st == 200 and dl2["ghost_opponent"]["source_player_name"]
+            wgh = MiniWS(f"{dl2['room']['battle_ws_url']}?room_id={dl2['room']['room_id']}&player_id={urllib.parse.quote(p2)}&token={dl2['room']['members'][0]['battle_token']}")
+            gh_snap = wgh.recv_json()
+            assert gh_snap["mode"] == "draft_ghost" and gh_snap["ghost_opponent_name"] and len(gh_snap["players"]) == 2
+            wgh.send_json({"type": "mulligan", "replace_indices": []})
+            _ = wgh.recv_json()
+            wgh.send_json({"type": "concede"})
+            _ = wgh.recv_json()
+            wgh.close()
+
+            # (b) Tower True Deckbuilder: refine a card at camp after Floor 1 clear -> launch Floor 2!
+            st, _, tw_now = http_req(LOBBY_PORT, "GET", "/api/v1/tower/state", token=t1)
+            assert st == 200 and tw_now["tower"]["deck_action_available"]
+            refine_target = tw_now["tower"]["run_deck_card_ids"][0]
+            st, _, tw_ref = http_req(LOBBY_PORT, "POST", "/api/v1/tower/deck_action", {
+                "action": "refine_card",
+                "card_id": refine_target,
+            }, t1)
+            assert st == 200 and refine_target in tw_ref["tower"]["refined_card_ids"]
+            st, _, tw_f2 = http_req(LOBBY_PORT, "POST", "/api/v1/tower/launch_floor", {
+                "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle",
+            }, t1)
+            assert st == 200 and tw_f2["tower_floor"] == 2
+            wtw2 = MiniWS(f"{tw_f2['room']['battle_ws_url']}?room_id={tw_f2['room']['room_id']}&player_id={urllib.parse.quote(p1)}&token={tw_f2['room']['members'][0]['battle_token']}")
+            tw2_snap = wtw2.recv_json()
+            assert tw2_snap["mode"] == "wuxing_tower" and tw2_snap["tower_floor"] == 2
+            wtw2.send_json({"type": "concede"})
+            _ = wtw2.recv_json()
+            wtw2.close()
+
+            # (c) 1v2 Landlord + 2v2 Duo live WS check
+            st, _, ll_c = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/create", {"mode": "landlord_1v2", "board_id": "board-01"}, t1)
+            assert st == 200 and ll_c["room"]["max_players"] == 3
+            st, _, ll_s = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/start", {
+                "room_code": ll_c["room"]["room_code"],
+                "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle",
+            }, t1)
+            assert st == 200
+            wll = MiniWS(f"{ll_s['room']['battle_ws_url']}?room_id={ll_s['room']['room_id']}&player_id={urllib.parse.quote(p1)}&token={ll_s['room']['members'][0]['battle_token']}")
+            ll_snap = wll.recv_json()
+            assert ll_snap["mode"] == "landlord_1v2" and len(ll_snap["players"]) == 3
+            assert ll_snap["players"][0]["role"] == "landlord" and ll_snap["players"][0]["hp"] == 45 and ll_snap["players"][1]["team"] == "B"
+            wll.send_json({"type": "concede"})
+            _ = wll.recv_json()
+            wll.close()
+
+            st, _, d2_c = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/create", {"mode": "duo_2v2", "board_id": "board-01"}, t1)
+            assert st == 200 and d2_c["room"]["max_players"] == 4
+            st, _, d2_s = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/start", {
+                "room_code": d2_c["room"]["room_code"],
+                "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle",
+            }, t1)
+            assert st == 200
+            wd2 = MiniWS(f"{d2_s['room']['battle_ws_url']}?room_id={d2_s['room']['room_id']}&player_id={urllib.parse.quote(p1)}&token={d2_s['room']['members'][0]['battle_token']}")
+            d2_snap = wd2.recv_json()
+            assert d2_snap["mode"] == "duo_2v2" and len(d2_snap["players"]) == 4
+            wd2.send_json({"type": "concede"})
+            _ = wd2.recv_json()
+            wd2.close()
+
+            # (d) 3-Min Simultaneous Blitz + Vow Double live WS check
+            st, _, bz_c = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/create", {"mode": "blitz_sync", "board_id": "board-01"}, t1)
+            assert st == 200
+            st, _, bz_s = http_req(LOBBY_PORT, "POST", "/api/v1/rooms/start", {
+                "room_code": bz_c["room"]["room_code"],
+                "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle",
+            }, t1)
+            assert st == 200
+            wbz = MiniWS(f"{bz_s['room']['battle_ws_url']}?room_id={bz_s['room']['room_id']}&player_id={urllib.parse.quote(p1)}&token={bz_s['room']['members'][0]['battle_token']}")
+            _ = wbz.recv_json()  # mulligan
+            wbz.send_json({"type": "mulligan", "replace_indices": []})
+            bz_t1 = wbz.recv_json()
+            assert bz_t1["max_turns"] == 6 and bz_t1["players"][0]["hp"] == 20 and bz_t1["players"][0]["mana"] == 2
+            wbz.send_json({"type": "vow_double"})
+            bz_vow = wbz.recv_json()
+            assert bz_vow["vow_multiplier"] == 2
+            wbz.send_json({"type": "end_turn"})
+            bz_t2 = wbz.recv_json()
+            assert bz_t2["turn_number"] == 2 and bz_t2["players"][0]["mana"] == 4
+            wbz.send_json({"type": "concede"})
+            _ = wbz.recv_json()
+            wbz.close()
+
+            # (e) Puzzle Lab: solve puzzle_01 live on Turn 1 + create & launch 6-char custom puzzle!
+            st, _, pz_list = http_req(LOBBY_PORT, "GET", "/api/v1/puzzles", token=t1)
+            assert st == 200 and len(pz_list["builtin_puzzles"]) >= 6 and pz_list["unlimited_retry"]
+            st, _, pz_l = http_req(LOBBY_PORT, "POST", "/api/v1/puzzles/launch", {
+                "puzzle_id": "puzzle_01",
+                "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle",
+            }, t1)
+            assert st == 200
+            wpz = MiniWS(f"{pz_l['room']['battle_ws_url']}?room_id={pz_l['room']['room_id']}&player_id={urllib.parse.quote(p1)}&token={pz_l['room']['members'][0]['battle_token']}")
+            pz_snap = wpz.recv_json()
+            assert pz_snap["mode"] == "puzzle_lab" and pz_snap["phase"] == "battle" and pz_snap["max_turns"] == 1
+            me_pz = pz_snap["players"][0]
+            # Execute Turn-1 lethal: coin -> spell-01 -> spell-02 -> board attack -> hero_power
+            for card in me_pz["hand"]:
+                wpz.send_json({"type": "play_card", "hand_instance_id": card["instance_id"], "target_id": "boss"})
+                pz_snap = wpz.recv_json()
+                if pz_snap["phase"] == "finished":
+                    break
+            if pz_snap["phase"] != "finished" and me_pz["board"]:
+                wpz.send_json({"type": "attack", "attacker_id": me_pz["board"][0]["instance_id"], "target_id": "boss"})
+                pz_snap = wpz.recv_json()
+            if pz_snap["phase"] != "finished":
+                wpz.send_json({"type": "hero_power", "target_id": "boss"})
+                pz_snap = wpz.recv_json()
+            assert pz_snap["phase"] == "finished" and pz_snap["winner_team"] == "players", f"Expected puzzle_01 Turn-1 lethal win, got {pz_snap}"
+            wpz.close()
+
+            st, _, cpz = http_req(LOBBY_PORT, "POST", "/api/v1/puzzles", {
+                "title": "道友6位码自制残局",
+                "hint": "两张剑诀破阵",
+                "hero_id": "hero-01",
+                "player_hp": 10,
+                "player_mana": 3,
+                "hand_card_ids": ["collectible-f01-spell-01", "collectible-f01-spell-02"],
+                "enemy_name": "自制残局桩",
+                "enemy_hp": 6,
+                "turn_limit": 1,
+            }, t1)
+            assert st == 200 and len(cpz["share_code"]) == 6
+            st, _, cpz_l = http_req(LOBBY_PORT, "POST", "/api/v1/puzzles/launch", {
+                "share_code": cpz["share_code"],
+                "settle_callback_url": f"http://127.0.0.1:{LOBBY_PORT}/api/v1/match/settle",
+            }, t2)
+            assert st == 200 and cpz_l["puzzle"]["share_code"] == cpz["share_code"]
+
             print("ALL_PASSED")
         finally:
             llm_srv.shutdown()

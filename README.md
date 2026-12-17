@@ -32,7 +32,7 @@ python ./tools/build_cdn_bundles.py
 # 5. 一键编译并启动本地全栈双服（lf-battle :19400 + lf-lobby :19380）
 pwsh ./tools/dev_stack.ps1
 
-# 6. 运行跨仓 12 阶段全栈真实 E2E 联调测试（零 pip 依赖，LF_ENV=production 实测全链路）
+# 6. 运行跨仓 13 阶段全栈真实 E2E 联调测试（零 pip 依赖，LF_ENV=production 实测全链路含六大新增不肝不氪玩法）
 python ./tools/e2e_fullstack_test.py
 
 # 7. 运行 6,000 局蒙特卡洛数值平衡仿真（产出 docs/BALANCE_MONTE_CARLO_REPORT.md）

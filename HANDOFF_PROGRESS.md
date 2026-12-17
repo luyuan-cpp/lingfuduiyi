@@ -35,10 +35,9 @@
   - 完善 `deploy/nginx-wss-cdn.conf`（TLS + 安全头 + WSS 保活 + 限流）、`deploy/docker-compose.yml`（含免费 LLM 环境变量与健康检查）、`deploy/systemd/*.service`、原子备份还原脚本 `tools/backup_state.ps1`（实测备份/SHA-256 还原通过）与 `tools/backup_state.sh`、随仓两级生图脚本 `tools/Invoke-ImageApi.ps1`（零明文 Key）。
 - [x] **6,000 局 Python 蒙特卡洛数值平衡仿真与调优**：
   - `tools/balance_monte_carlo.py` 实跑 6,000 局（3,600 场 1v1 PvP + 2,400 场 1–5 人首领共斗），捕获初版三派系 26.5% 失衡后调优 `tools/generate_card_catalog.py` 与后手 `+3` 护气补偿，复测达到：**三派系胜率差 `3.08%`**（剑修 51.12% / 符师 50.83% / 丹修 48.04%，≤ 8%）、**先后手差 `6.72%`**（53.36% vs 46.64%，≤ 10%）、平均 `9.66` 回合；报告落盘 [`docs/BALANCE_MONTE_CARLO_REPORT.md`](docs/BALANCE_MONTE_CARLO_REPORT.md)。
-- [x] **全栈自动化验证全绿**：
-  - `go -C server-battle test -count=1 ./...` 全绿；
-  - `go -C server-platform/go/lf_lobby test -count=1 ./...` 全绿；
-  - `python ./tools/e2e_fullstack_test.py` 全部 **12/12** 生产模式全栈 E2E 阶段 `ALL_PASSED`。
+- [x] **六大热门「不肝不氪随时玩」变体玩法全栈实装与 13 阶段 E2E 全绿**：
+  - `server-battle` + `server-platform` + `client` 全链路落地：① **现开三选一竞技场 (`draft_ghost`)** + **异步真人快照镜像闯关 (`async_ghost`)**（`/api/v1/draft/*`、7 胜 / 3 命、随时暂停持久化、真实玩家 `ghostPool` 同胜场匹配）；② **《五行幻境》真 DBG 牌库构筑升级**（开局 16 张精炼核心牌库 + `POST /api/v1/tower/deck_action` 营地免费加牌 / 删废牌 / 单卡精炼 `-1` 费且 `+1` 攻血威力）；③ **1v2 掌教斗地主 (`landlord_1v2`)**（45 血 + 5 甲 + 每回合额外 +1 灵气与强化英雄技能 vs 2 名联手小道士）；④ **2v2 双人组排对抗 (`duo_2v2`)**（队友互奶免 AOE 误伤、缺位自动补 AI）；⑤ **3 分钟同步极速·立誓倍筹 (`blitz_sync`)**（20 血 6 回合同步出牌 + 2→10 极速灵气 + `vow_double` 心理翻倍 + 6 回合综合战力裁决）；⑥ **无时限残局破阵解谜 (`puzzle_lab`)**（6 关内置道家残局库 + `GET/POST /api/v1/puzzles` 6 位分享码玩家自出题、零体力无限重试）；
+  - 全栈自动化验证全绿：`go -C server-battle test -count=1 ./...`、`go -C server-platform/go/lf_lobby test -count=1 ./...` 与 `python ./tools/e2e_fullstack_test.py` 全部 **13/13** 生产模式全栈 E2E 阶段 `ALL_PASSED`。
 
 ## 3. 换电脑一键接续步骤
 
