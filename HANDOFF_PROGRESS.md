@@ -1,6 +1,6 @@
 # 《灵符对弈》全栈交付与换电脑无缝接续清单 (`HANDOFF_PROGRESS.md`)
 
-> 更新时间：2026-12-14 · 所有仓库统一归属 **`luyuan-cpp`**。
+> 更新时间：2026-12-18 · 所有仓库统一归属 **`luyuan-cpp`**。
 
 ## 1. 仓库矩阵与远端核验 Commit SHA
 
@@ -8,9 +8,9 @@
 |---|---|---|---|---|
 | 主控仓 | `https://github.com/luyuan-cpp/lingfuduiyi` | Public | `main` | 随本次主控仓提交更新 |
 | 美术子模块 (`art/`) | `https://github.com/luyuan-cpp/lingfuduiyi-art` | **Private** | `main` | 远端 `ce605b92990513202ceb10ca2727763d62427b66`（本地已提交全量终版 `b72b11cedceb589f153d69324d15b24aa2bb3909`，因账号 Git LFS 免费配额超限待解除后推送） |
-| Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `98dac689ee0b2b11bc39201a9553accb25b415e8` |
-| 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `77184f68f084960439f284c43759a6705e1b295d` |
-| 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `db270762829d2016db9d8ed3e450d8d0479e270f` |
+| Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `09671fa437805fc8f6214896c9aa08bbc88315ec` |
+| 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `875213cfda6f81e94bbfee547acc03106e7b3525` |
+| 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `5d5d7a63373e3421ffa5118c4d2562d62c3c6719` |
 
 - **终版美术源私库**：`luyuan-cpp/lingfu-duiyi-art-backup` 分支 `art/lingfu-duiyi` 终版交付提交 `4fb4a8577174e38a71cb0acd81f94d557fcf1a25`（第 72 批终版美术 `e30f8d6353318de34cdb82c27db7c6460e1fe72d`），**772/772 静态用途 + 456/456 计入动作（含肖像衍生共 457 动作包、覆盖全部 90 位角色）全量验收，缺项与待审均为 0**。
 - **平台服上游基线**：`luyuan-cpp/xuanming-server-mmo` `main` 提交 `921f7e89ce37e5382bf6974b1b87fd76a054f088`（**零修改任何上游文件**，保留 `upstream` 远端）。
