@@ -1,15 +1,15 @@
 # 《灵符对弈》全栈交付与换电脑无缝接续清单 (`HANDOFF_PROGRESS.md`)
 
-> 更新时间：2026-12-18 · 所有仓库统一归属 **`luyuan-cpp`**。
+> 更新时间：2026-12-27 · 所有仓库统一归属 **`luyuan-cpp`**（私有美术子模块需使用有 `luyuan-cpp` 权限的 GitHub 账号 `luyuancpp` 拉取）。
 
 ## 1. 仓库矩阵与远端核验 Commit SHA
 
 | 角色 | 仓库地址 | 可见性 | 分支 | 远端已推核验 Commit SHA |
 |---|---|---|---|---|
 | 主控仓 | `https://github.com/luyuan-cpp/lingfuduiyi` | Public | `main` | 随本次主控仓提交更新 |
-| 美术子模块 (`art/`) | `https://github.com/luyuan-cpp/lingfuduiyi-art` | **Private** | `main` | 远端 `ce605b92990513202ceb10ca2727763d62427b66`（本地已提交全量终版 `b72b11cedceb589f153d69324d15b24aa2bb3909`，因账号 Git LFS 免费配额超限待解除后推送） |
+| 美术子模块 (`art/`) | `https://github.com/luyuan-cpp/lingfuduiyi-art` | **Private** | `main` | `3165a38434b414115769474d112f5c2c6a0e4741`（全量 1,938 文件 / 570.71 MiB 已直接以标准 Git 推至远端，`LFS=0`，换机免受 GitHub LFS 配额限制） |
 | Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `09671fa437805fc8f6214896c9aa08bbc88315ec` |
-| 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `875213cfda6f81e94bbfee547acc03106e7b3525` |
+| 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `5d1bef8d107b126d25276f09e5a45c9899fd03f0`（含补齐入仓的 `go/lf_lobby/scripts/sync_upstream_bugfix.ps1`） |
 | 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `5d5d7a63373e3421ffa5118c4d2562d62c3c6719` |
 
 - **终版美术源私库**：`luyuan-cpp/lingfu-duiyi-art-backup` 分支 `art/lingfu-duiyi` 终版交付提交 `4fb4a8577174e38a71cb0acd81f94d557fcf1a25`（第 72 批终版美术 `e30f8d6353318de34cdb82c27db7c6460e1fe72d`），**772/772 静态用途 + 456/456 计入动作（含肖像衍生共 457 动作包、覆盖全部 90 位角色）全量验收，缺项与待审均为 0**。
@@ -39,21 +39,29 @@
   - `server-battle` + `server-platform` + `client` 全链路落地：① **现开三选一竞技场 (`draft_ghost`)** + **异步真人快照镜像闯关 (`async_ghost`)**（`/api/v1/draft/*`、7 胜 / 3 命、随时暂停持久化、真实玩家 `ghostPool` 同胜场匹配）；② **《五行幻境》真 DBG 牌库构筑升级**（开局 16 张精炼核心牌库 + `POST /api/v1/tower/deck_action` 营地免费加牌 / 删废牌 / 单卡精炼 `-1` 费且 `+1` 攻血威力）；③ **1v2 掌教斗地主 (`landlord_1v2`)**（45 血 + 5 甲 + 每回合额外 +1 灵气与强化英雄技能 vs 2 名联手小道士）；④ **2v2 双人组排对抗 (`duo_2v2`)**（队友互奶免 AOE 误伤、缺位自动补 AI）；⑤ **3 分钟同步极速·立誓倍筹 (`blitz_sync`)**（20 血 6 回合同步出牌 + 2→10 极速灵气 + `vow_double` 心理翻倍 + 6 回合综合战力裁决）；⑥ **无时限残局破阵解谜 (`puzzle_lab`)**（6 关内置道家残局库 + `GET/POST /api/v1/puzzles` 6 位分享码玩家自出题、零体力无限重试）；
   - 全栈自动化验证全绿：`go -C server-battle test -count=1 ./...`、`go -C server-platform/go/lf_lobby test -count=1 ./...` 与 `python ./tools/e2e_fullstack_test.py` 全部 **13/13** 生产模式全栈 E2E 阶段 `ALL_PASSED`。
 
-## 3. 换电脑一键接续步骤
+## 3. 新电脑一键接续步骤
+
+> **新电脑基础环境要求**：Git、GitHub CLI (`gh auth login` 登录 **`luyuancpp`** 账号以拉取私有 `art/` 子模块，并执行 `gh auth setup-git`)、Go **1.24+**、Python **3.11+**（零第三方 pip 依赖）、PowerShell 7 (`pwsh`)、Unity **7000.0.0a22**（仅客户端出包/自检时需要；若做 AI 生图则另配 `$env:OPENAI_API_KEY` 或执行 `codex login`）。
 
 ```powershell
-# 1) 克隆主控仓及全部子模块
+# 0) 登录有 luyuan-cpp 私有仓权限的 GitHub 账号（确保 art/ 子模块可克隆）
+gh auth login
+gh auth setup-git
+
+# 1) 克隆主控仓及全部 4 个子模块（art/ 已迁出 LFS，单文件均 <= 16.95 MiB，直接完整检出 1,938 份终版美术与音频）
 git clone --recurse-submodules https://github.com/luyuan-cpp/lingfuduiyi.git
 cd lingfuduiyi
 
 # 2) 配置 server-platform 的 upstream 上游同步远端
 pwsh ./tools/setup_remotes.ps1
 
-# 3) 同步运行美术并生成 < 4 MiB 小游戏首包与 11 组 CDN 分包清单
+# 3) 同步运行美术到 client/Assets/Art，并生成 < 4 MiB 小游戏首包与 11 组 CDN 分包（cdn-dist/ 为构建产物不进仓）
 python ./tools/sync_art_to_unity.py
 python ./tools/build_cdn_bundles.py
 
-# 4) 验证 12 阶段全栈真实 E2E 与 6,000 局数值仿真（需 Go 1.24+ 与 Python 3.11+）
+# 4) 验证 Go 单测、13 阶段全栈真实 E2E 与 6,000 局数值仿真
+go -C server-battle test -count=1 ./...
+go -C server-platform/go/lf_lobby test -count=1 ./...
 python ./tools/e2e_fullstack_test.py
 python ./tools/balance_monte_carlo.py
 
@@ -67,8 +75,6 @@ LF_SHARED_SECRET="<32位以上随机密钥>" LF_PUBLIC_WS_URL="wss://your-domain
 
 ## 4. 仅剩待办（需账号/云端凭证操作）
 
-- **`art/` 子模块 GitHub LFS 预算解除与推送**：本地 `art/` 提交 `b72b11cedceb589f153d69324d15b24aa2bb3909` 已完整包含 456+1 终版动作、772 静态资源与 12 份音频并全部核验通过，但推送至 `luyuan-cpp/lingfuduiyi-art` 时返回 `This repository exceeded its LFS budget`。解除方式二选一：
-  1. 在 GitHub Billing 为 `luyuan-cpp` 增加 LFS 配额后执行 `git -C art push origin main`，再在主控仓更新并推送 `art` 子模块指针；
-  2. 或改用普通 Git 存储新动作 PNG（单张 ≤ 1.3 MiB，远低于 GitHub 100 MiB 单文件上限，免 LFS 费用）。
 - **微信/抖音小游戏真机提审**：为 `LingfuArtRegistry` 的非首包精灵切换 CDN/Addressables 延迟加载，将 `WebGL.data.unityweb` 移至 CDN 托管并填入各渠道正式 AppID/Secret 与支付验签密钥。
-- **后续新增美术作图**：优先调用 `%LOCALAPPDATA%\DaoGameImageApi\Invoke-ImageApi.ps1` 或随仓 `./tools/Invoke-ImageApi.ps1`（锁定 `gpt-image-2.6-sunburst` + `max` 画质，两级自动兜底，零明文 Key 进仓）。
+- **后续新增美术作图（新电脑凭证）**：在新电脑任选配置 `$env:OPENAI_API_KEY`（或通过 `Manage-Keys.ps1` 加密落盘）或执行一次 `codex login`，调用随仓 `./tools/Invoke-ImageApi.ps1`（锁定 `gpt-image-2.6-sunburst` + `max` 画质，两级自动兜底，零明文 Key 进仓）。
+- **可选免费大模型慢脑 Key**：如需在生产/联调开启拟人 PVE 慢脑，可按 `server-battle/config/free_llm_providers.json` 配置对应免费供应商环境变量（不配则自动 0ms 回退本地快脑）。
