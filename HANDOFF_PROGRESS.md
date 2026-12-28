@@ -1,6 +1,6 @@
 # 《灵符对弈》全栈交付与换电脑无缝接续清单 (`HANDOFF_PROGRESS.md`)
 
-> 更新时间：2026-12-27 · 所有仓库统一归属 **`luyuan-cpp`**（私有美术子模块需使用有 `luyuan-cpp` 权限的 GitHub 账号 `luyuancpp` 拉取）。
+> 更新时间：2026-12-28 · 所有仓库统一归属 **`luyuan-cpp`**（私有美术子模块需使用有 `luyuan-cpp` 权限的 GitHub 账号 `luyuancpp` 拉取）。
 
 ## 1. 仓库矩阵与远端核验 Commit SHA
 
@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | 主控仓 | `https://github.com/luyuan-cpp/lingfuduiyi` | Public | `main` | 随本次主控仓提交更新 |
 | 美术子模块 (`art/`) | `https://github.com/luyuan-cpp/lingfuduiyi-art` | **Private** | `main` | `3165a38434b414115769474d112f5c2c6a0e4741`（全量 1,938 文件 / 570.71 MiB 已直接以标准 Git 推至远端，`LFS=0`，换机免受 GitHub LFS 配额限制） |
-| Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `09671fa437805fc8f6214896c9aa08bbc88315ec` |
+| Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `d2ad4afb2a9ffc1a893b1053c6041c4c0a5a54cb`（含 `XuanmingV4UiRuntimePolish` V4 UI 保真底座） |
 | 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `5d1bef8d107b126d25276f09e5a45c9899fd03f0`（含补齐入仓的 `go/lf_lobby/scripts/sync_upstream_bugfix.ps1`） |
 | 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `5d5d7a63373e3421ffa5118c4d2562d62c3c6719` |
 
@@ -24,7 +24,8 @@
 - [x] **Unity 7000 客户端全量 457 动作精确切片烘焙 + 双帧动画器 + 真实 WebGL 编译**：
   - 升级 `LingfuArtRegistry.cs`、`LingfuSpriteSheetAnimator.cs`（精确脚底锚点）、`LingfuSceneBuilder.cs`（优先读取 `atlas.json` 零均分误差 + `BossPortrait` 挂帧动画器）、`LingfuGameApp.cs`（英雄/首领全动作驱动）与 `LingfuProtocolDtos.cs`（补齐自定义 PVE 与 `+35%` 破绽 DTO）；
   - 实跑 `pwsh -NoProfile -File tools/build_client.ps1 -Target SelfCheck` 退出码 **0**，`client/IntegrationReports/unity_batch_verification.json` 全项 `ok: true`：**`total_sprites_bound: 870`、`fx_clips_bound: 31`、`hero_anim_clips_bound: 22`、`boss_anim_clips_bound: 30`、`character_anim_clips_bound: 457`、`clip_frames_invalid: 0`、`audio_clips_bound: 12`、`boss_animator_wired: true`、`nine_slice_verified: 46/46`、`cdn_boot_bytes: 2691777 (< 4 MiB)`**；
-  - 实跑 `pwsh -NoProfile -File tools/build_client.ps1 -Target WebGL` 退出码 **0**（`total_errors: 0`、耗时 `327.02s`，产物 `client/Builds/WebGL`，`WebGL.wasm.unityweb` 7.53 MiB、`WebGL.loader.js` 0.05 MiB、`WebGL.framework.js.unityweb` 0.08 MiB；注：当前 `WebGL.data.unityweb` 为 307.89 MiB 因 `LingfuArtRegistry.asset` 直引 870 精灵，上微信/抖音小游戏提审时须搭配 CDN 数据包托管或切换 Addressables 远端加载）。
+  - 实跑 `pwsh -NoProfile -File tools/build_client.ps1 -Target WebGL` 退出码 **0**（`total_errors: 0`、耗时 `327.02s`，产物 `client/Builds/WebGL`，`WebGL.wasm.unityweb` 7.53 MiB、`WebGL.loader.js` 0.05 MiB、`WebGL.framework.js.unityweb` 0.08 MiB；注：当前 `WebGL.data.unityweb` 为 307.89 MiB 因 `LingfuArtRegistry.asset` 直引 870 精灵，上微信/抖音小游戏提审时须搭配 CDN 数据包托管或切换 Addressables 远端加载）；
+  - **`client@d2ad4af` 新增 V4 UI 保真底座**：`Assets/Scripts/Gameplay/XuanmingV4UiRuntimePolish.cs` + `Assets/Editor/LingfuSceneBuilder.cs`（`1920x1080` `matchWidthOrHeight = 1.0` 1:1 高度整数缩放、`Image.Type.Sliced` 严格 `sprite.border > 0` 守卫、按钮/卡牌与大弹窗零额外 DrawCall 玉色接触阴影、深色控件浅色字暗玉描边+投影 V4 排版层级）。
 - [x] **拟人 PVE 慢脑多源免费大模型热换路由器 + 战局突变拦截器 + 6 位分享码自定义 PVE 工坊**：
   - `server-battle/config/free_llm_providers.json`（零明文 Key，级联 Groq / Cerebras / Gemini Flash / OpenRouter `:free` / 硅基流动 / 智谱 GLM-Flash / 本地 Ollama）与 `free_llm_router.go`（`/v1/models` 自动优选最新免费模型、`:free` 强校验、`<think>` 与 Markdown 围栏剥离、HTTP 429 冷却切换、文件 mtime 零重启热加载、无 Key 0ms 回退本地快脑）；
   - `llm_advisor.go` 新增 18s TTL 过期作废 + 死目标自动重选 + 目标奶满 `>=85%` 降级 `all_in_burst` + 护卫已亡拦截 `hunt_rescuer`；
@@ -43,14 +44,23 @@
 
 > **新电脑基础环境要求**：Git、GitHub CLI (`gh auth login` 登录 **`luyuancpp`** 账号以拉取私有 `art/` 子模块，并执行 `gh auth setup-git`)、Go **1.24+**、Python **3.11+**（零第三方 pip 依赖）、PowerShell 7 (`pwsh`)、Unity **7000.0.0a22**（仅客户端出包/自检时需要；若做 AI 生图则另配 `$env:OPENAI_API_KEY` 或执行 `codex login`）。
 
-```powershell
-# 0) 登录有 luyuan-cpp 私有仓权限的 GitHub 账号（确保 art/ 子模块可克隆）
-gh auth login
-gh auth setup-git
+> [!WARNING]
+> **不要加 `--recursive` / `--recurse-submodules`**！`server-platform` 继承了上游 C++ 仓 `xuanming-server-mmo` 的 23 个 `third_party/*` 嵌套子模块，而《灵符对弈》仅使用纯 Go 的 `server-platform/go/lf_lobby`。请显式只初始化 4 个顶层子模块：`git submodule update --init art client server-platform server-battle`，可避免数 GB 无用下载和私有嵌套仓拉取失败。
 
-# 1) 克隆主控仓及全部 4 个子模块（art/ 已迁出 LFS，单文件均 <= 16.95 MiB，直接完整检出 1,938 份终版美术与音频）
-git clone --recurse-submodules https://github.com/luyuan-cpp/lingfuduiyi.git
+```powershell
+# 方式 A：新电脑已有克隆仓，直接 pull 增量同步
+gh auth switch -u luyuancpp   # 若首次使用先执行 gh auth login 登录 luyuancpp
+gh auth setup-git
+git pull --ff-only origin main
+git submodule sync
+git submodule update --init art client server-platform server-battle
+
+# 方式 B：新电脑全新 clone 拉取（art/ 已迁出 LFS，单文件均 <= 16.95 MiB，直接完整检出 1,938 份终版美术与音频）
+gh auth login                 # 登录有 luyuan-cpp 私有仓权限的 luyuancpp 账号
+gh auth setup-git
+git clone https://github.com/luyuan-cpp/lingfuduiyi.git
 cd lingfuduiyi
+git submodule update --init art client server-platform server-battle
 
 # 2) 配置 server-platform 的 upstream 上游同步远端
 pwsh ./tools/setup_remotes.ps1
@@ -73,8 +83,12 @@ pwsh -NoProfile -File tools/build_client.ps1 -Target SelfCheck -UnityPath "$env:
 LF_SHARED_SECRET="<32位以上随机密钥>" LF_PUBLIC_WS_URL="wss://your-domain" docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
-## 4. 仅剩待办（需账号/云端凭证操作）
+## 4. 新电脑接手后继续推进任务清单
 
-- **微信/抖音小游戏真机提审**：为 `LingfuArtRegistry` 的非首包精灵切换 CDN/Addressables 延迟加载，将 `WebGL.data.unityweb` 移至 CDN 托管并填入各渠道正式 AppID/Secret 与支付验签密钥。
-- **后续新增美术作图（新电脑凭证）**：在新电脑任选配置 `$env:OPENAI_API_KEY`（或通过 `Manage-Keys.ps1` 加密落盘）或执行一次 `codex login`，调用随仓 `./tools/Invoke-ImageApi.ps1`（锁定 `gpt-image-2.6-sunburst` + `max` 画质，两级自动兜底，零明文 Key 进仓）。
-- **可选免费大模型慢脑 Key**：如需在生产/联调开启拟人 PVE 慢脑，可按 `server-battle/config/free_llm_providers.json` 配置对应免费供应商环境变量（不配则自动 0ms 回退本地快脑）。
+**四大成品标杆品质门禁冲刺（`AGENTS.md` §2.5，从功能完备推进至 90 分成品标杆）与渠道上线收尾：**
+
+1. **① UI 品质门禁（基于已落地的 `XuanmingV4UiRuntimePolish` V4 底座）**：锁定 1 页视觉契约 → 通过随仓 `./tools/Invoke-ImageApi.ps1`（`gpt-image-2.6-sunburst` + `max` 画质，两级自动兜底，需先配 `$env:OPENAI_API_KEY` 或执行一次 `codex login`）定稿大厅/战斗 HUD/结算 3 张基准母图 → 同源拆件 1:1 对齐并输出实机/Editor 截屏并排对照 + 安全区/胶囊避让核验。
+2. **② 场景品质门禁（`.dream-loop/target.png` + `visual-scorecard`）**：截取现有实机画面生成同构图目标图 `.dream-loop/target.png` → 落地三层明度/饱和度分离、环境粒子/水波 Shader 与色彩分级/暗角 → 输出优化前后实机截屏对比与 `visual-scorecard` 评分记录。
+3. **③ 角色动作 4 段手感与 `AudioMixer` 总线实测证据**：核验并补齐关键动作 4 段节奏（前摇 → 挤压拉伸爆发帧 → 30–60ms 命中定帧 → 收招缓冲）、受击反馈与 `AudioMixer` 分贝总线/Ducking 实测分帧截屏或录屏。
+4. **④ 数值与良心商业化持续门禁**：后续任何卡牌/词缀微调后复跑 `python ./tools/balance_monte_carlo.py`（维持三派系胜率差 ≤ 8%）与 `python ./tools/e2e_fullstack_test.py`（13/13 全绿，零 P2W / 反上班红线）。
+5. **⑤ 微信/抖音小游戏提审与生产凭证接入**：将 `LingfuArtRegistry` 非首包精灵改为 CDN / Addressables 按需延迟加载（把 `WebGL.data.unityweb` 拆至 CDN 托管），并在云端配置正式渠道 AppID/Secret、支付验签密钥与 `LF_SHARED_SECRET`；如需开启拟人 PVE 慢脑，按 `server-battle/config/free_llm_providers.json` 配置对应免费供应商环境变量（不配则自动 0ms 回退本地快脑）。

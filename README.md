@@ -16,9 +16,10 @@
 ## 快速开始（换电脑无缝接续）
 
 ```powershell
-# 1. 克隆主控仓与全部 4 个子模块
-git clone --recurse-submodules https://github.com/luyuan-cpp/lingfuduiyi.git
+# 1. 克隆主控仓并仅初始化 4 个顶层子模块（跳过 server-platform/third_party/* 23 个无用 C++ 嵌套子模块）
+git clone https://github.com/luyuan-cpp/lingfuduiyi.git
 cd lingfuduiyi
+git submodule update --init art client server-platform server-battle
 
 # 2. 为 server-platform 挂接上游 xuanming-server-mmo 远端（同步严重 Bug 修复用）
 pwsh ./tools/setup_remotes.ps1
