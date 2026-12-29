@@ -98,4 +98,46 @@
 - **Go 权威战斗服 & 平台服**：
   - `go -C server-battle test -count=1 ./...`：**全绿通过**（`internal/server` + `internal/sim`）。
   - `go -C server-platform/go/lf_lobby build ./...` 与 `internal/lobby` 单测：**通过**；`internal/payment` 单测与 `tools/e2e_fullstack_test.py` 在执行临时编译出的未签名 `.exe` 时被本机 **Windows 智能应用控制（Smart App Control，`WinError 4551`）** 拦截。
-- **提交状态**：所有代码、场景与美术改动均留在本地工作区，尚未 `git commit` / `git push`，待您授权后可按仓提交推送。
+
+---
+
+## 五、一端三风格（`dao_q` / `coc_cartoon` / `native`）、`SpriteAtlas V2` 图集 Icon 模式、45 秒零说教互动引导与独创差异化玩法落地
+
+### 1. 三套独立原创画风全覆盖（UI + 角色 + 棋盘）与同源 1:1 切图验收
+
+| 风格 ID | 视觉主题定位 | UI 1:1 切图与 `staticMaxDiff` | 角色预览图 (`1024x1024` 透明) | 棋盘预览图 (`1920x1088`) |
+|---|---|---|---|---|
+| **`dao_q`** | 道家 Q 版新春国风（朱砂/鎏金/青玉/宣纸） | 全 9 屏（`hall`/`battle_hud`/`collection`/`tower`/`fairshop`/`social`/`result`/`modes`/`draft_pick`），**9/9 `staticMaxDiff == 0`** | 全套 90 角色 457 动作包（含精确脚底锚点 `atlas.json`） | 全套 6 组 4 层道家棋盘（`boards/board-01..06`） |
+| **`coc_cartoon`** | 欧美明亮卡通奇幻风（高饱和日景/暖木石砖/粗轮廓 Q 比例，100% 原创无侵权 IP） | `hall` / `battle_hud` / `modes`，**3/3 `staticMaxDiff == 0`**（`modes` 四角 `alpha == 0`） | `art/themes/coc_cartoon/characters/hero_preview.png`（四角 `alpha == 0`） | `art/themes/coc_cartoon/boards/board-01/preview.png`（三层明度分离低饱和石台） |
+| **`native`** | 青瓷星澜轻奢仙侠风（冰裂青瓷/月白寒玉/星澜靛蓝/铂金星轨，与暖金新春风强烈反差） | `hall` / `battle_hud` / `modes`，**3/3 `staticMaxDiff == 0`**（`modes` 四角 `alpha == 0`） | `art/themes/native/characters/hero_preview.png`（四角 `alpha == 0`） | `art/themes/native/boards/board-01/preview.png`（悬空月白青瓷八角星坛） |
+
+#### 新增 10 份三风格预览母图四项诚实来源表（遵循 `AGENTS.md §2.6`）
+
+- **实际生成通道**：`本地已登录 Codex 账号 · local_codex_cli`（`Logged in using ChatGPT`，`tools/Invoke-ImageApi.ps1 -ForceCodexFallback`，零外部 OpenAI API Key）。
+- **实际调用模型与画质**：按最高规格请求 `gpt-image-2.6-sunburst` / `max`（Codex 本地内置 `image_generation` 不回传底层模型/画质核验字段，已在各 `.generation.json` 如实标注 unverified）。
+- **输入参考图**：全部 10 份均为全新原创风格从零生成（`references: []`，严禁混入前套风格特征或受版权保护形象）。
+
+| 风格 | 资产 | 规格与透明校验 | 成图路径 | 回执路径 | `sha256`（前 12 位） |
+|---|---|---|---|---|---|
+| `coc_cartoon` | 主厅 `hall` | `1920x1088` opaque -> `1920x1080` | `art/themes/coc_cartoon/ui/hall/master_approved.png` | `art/themes/coc_cartoon/ui/hall/master_approved.png.generation.json` | `605b1ad7c958` |
+| `coc_cartoon` | 战斗 `battle_hud` | `1920x1088` opaque -> `1920x1080` | `art/themes/coc_cartoon/ui/battle_hud/master_approved.png` | `art/themes/coc_cartoon/ui/battle_hud/master_approved.png.generation.json` | `934b227430af` |
+| `coc_cartoon` | 变体弹窗 `modes` | `1680x944` RGBA（四角 `alpha=0`） | `art/themes/coc_cartoon/ui/modes/master_approved.png` | `art/themes/coc_cartoon/ui/modes/master_approved.png.generation.json` | `5b4b510269fb` |
+| `coc_cartoon` | 英雄预览 `hero_preview` | `1024x1024` RGBA（四角 `alpha=0`） | `art/themes/coc_cartoon/characters/hero_preview.png` | `art/themes/coc_cartoon/characters/hero_preview.png.generation.json` | `d045ee987e40` |
+| `coc_cartoon` | 棋盘预览 `board-01` | `1920x1088` opaque | `art/themes/coc_cartoon/boards/board-01/preview.png` | `art/themes/coc_cartoon/boards/board-01/preview.png.generation.json` | `dbedb1bb2557` |
+| `native` | 主厅 `hall` | `1920x1088` opaque -> `1920x1080` | `art/themes/native/ui/hall/master_approved.png` | `art/themes/native/ui/hall/master_approved.png.generation.json` | `22a19d530b24` |
+| `native` | 战斗 `battle_hud` | `1920x1088` opaque -> `1920x1080` | `art/themes/native/ui/battle_hud/master_approved.png` | `art/themes/native/ui/battle_hud/master_approved.png.generation.json` | `c04adbae176b` |
+| `native` | 变体弹窗 `modes` | `1680x944` RGBA（四角 `alpha=0`） | `art/themes/native/ui/modes/master_approved.png` | `art/themes/native/ui/modes/master_approved.png.generation.json` | `aabaedca54f5` |
+| `native` | 英雄预览 `hero_preview` | `1024x1024` RGBA（四角 `alpha=0`） | `art/themes/native/characters/hero_preview.png` | `art/themes/native/characters/hero_preview.png.generation.json` | `4160a7355039` |
+| `native` | 棋盘预览 `board-01` | `1920x1088` opaque | `art/themes/native/boards/board-01/preview.png` | `art/themes/native/boards/board-01/preview.png.generation.json` | `c1bffa739a02` |
+
+### 2. Unity `SpriteAtlas V2` 图集 Icon 模式 + `-GameTheme` 物理裁剪 + 运行时一键切肤
+
+- **`LingfuUiSpriteAtlasPrebuild.cs`**（`IPreprocessBuildWithReport`）：强制设置并回读校验 `EditorSettings.spritePackerMode == SpriteAtlasV2`；严格采用 V2 两步法（`SpriteAtlasAsset` → `SpriteAtlasImporter`），按风格独立产出 `Assets/Resources/Atlases/Atlas_UI_Common_<theme>.spriteatlasv2` 与 `Atlas_Icons_<theme>.spriteatlasv2`（全 3 风格共 6 张图集、**666 枚精灵合批打包**），硬锁 `padding = 4`、`enableRotation = false`、`enableTightPacking = false`、`generateMipMaps = false`、`sRGB = true`、ASTC 6×6/WebGL 覆盖，并显式排除 `shell_empty.png` 防止挤爆 2048 图集页。
+- **`LingfuThemeResolver.cs`**（`IThemeAssetResolver`）：优先通过当前激活风格的 `SpriteAtlas.GetSprite(key)` 读取图标与切片，同时按 `Resources/ThemeLayouts/<theme>_<screen>.json` 在运行时实时对齐三套风格的整像素 1:1 坐标；支持主厅左上角「画风切换」按钮一键热切，以及打包期 `-GameTheme dao_q|coc_cartoon|native|all`（对应宏 `GAME_THEME_*`）物理裁剪其余两套风格（实测单风格 `core-boot.zip = 2.567 MiB < 4 MiB`）。
+
+### 3. 45 秒零说教非阻断互动引导 + 三大「凭什么玩我们」独创差异化实装
+
+- **45 秒互动引导（`LingfuInteractiveTutorial.cs`）**：零灰屏锁死，在首局实战棋盘上方弹出非阻断轻量气泡 + 呼吸高亮指引框，自然走完「① 点击灵符出牌 → ② 化劲守势破绽 → ③ 五行合体绝招爆发 → ④ 结束回合与六大变体」，全程右上角常驻「老玩家跳过引导」，完成后持久化 `PlayerPrefs` 永不重复打扰，大厅「初入云台」可随时重温。
+- **五行联机/金蟾合体绝招（`BtnWuxingCombo`）**：出牌/化劲或联机五行相生回合自动充能（单人局由免费招财金蟾协同），满能一键引爆全屏合体爆发演出、震屏、白闪与爆发伤害。
+- **结算 6 位同局挑衅码（`BtnResultCopyChallengeCode`）**：每局结算自动生成 6 位 `LF****` 挑衅码并支持一键复制到剪贴板，发好友/群聊在「休闲变体」输入框即可一键复刻同局配置对决；同时在「良心阁」接入 1 局免费外观试穿（`/api/v1/trials/start`）与 Steam 式 8.5 折缺口补齐包报价入口（硬锁 `combat_bonus == 0`）。
+- **16 张 Unity 7000 URP `1920x1080` 实机截屏终验全绿**：除 `dao_q` 9 屏（`01..09`）外，新增 `10..12_coc_*`、`13..15_native_*` 与 `16_tutorial_45s_1920x1080.png` 共 16 张原生截屏，全部目检通过。

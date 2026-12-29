@@ -415,8 +415,8 @@ def infill_shell_rect_parchment(
                 px[x, y] = (fr, fg, fb, 255)
 
 
-def infill_jade_tray(shell: Image.Image, rect: tuple[int, int, int, int], feather: int = 6) -> None:
-    """Fill a recessed dark-jade card tray with soft inner bevel shadow & silk grain (no flat box)."""
+def infill_jade_tray(shell: Image.Image, rect: tuple[int, int, int, int], feather: int = 6, base_rgb: tuple[int, int, int] = (36, 108, 84)) -> None:
+    """Fill a recessed card tray with soft inner bevel shadow & silk grain (no flat box)."""
     x0, y0, rw, rh = rect
     w, h = shell.size
     x1 = min(w, x0 + rw)
@@ -428,6 +428,7 @@ def infill_jade_tray(shell: Image.Image, rect: tuple[int, int, int, int], feathe
     cy = (y0 + y1) * 0.5
     rx = max(1.0, (x1 - x0) * 0.5)
     ry = max(1.0, (y1 - y0) * 0.5)
+    br0, bg0, bb0 = base_rgb
     for y in range(y0, y1):
         ny = (y - cy) / ry
         dy_edge = min(y - y0, y1 - 1 - y)
@@ -439,9 +440,9 @@ def infill_jade_tray(shell: Image.Image, rect: tuple[int, int, int, int], feathe
             vig = min(1.0, (nx * nx * 0.45 + ny * ny * 0.55))
             shade = 1.0 - 0.26 * vig - top_shadow
             grain = (((x * 31 + y * 19) % 5) - 2)
-            fr = max(0, min(255, int(round(36 * shade)) + grain))
-            fg = max(0, min(255, int(round(108 * shade)) + grain))
-            fb = max(0, min(255, int(round(84 * shade)) + grain))
+            fr = max(0, min(255, int(round(br0 * shade)) + grain))
+            fg = max(0, min(255, int(round(bg0 * shade)) + grain))
+            fb = max(0, min(255, int(round(bb0 * shade)) + grain))
             de = min(dx_edge, dy_edge)
             if feather > 0 and de < feather:
                 ab = (de + 1) / (feather + 1)
@@ -564,7 +565,8 @@ def extract_and_verify_screen(spec: dict[str, Any], master_root: Path = MASTER_R
             )
             shell.paste(sub_clean, (x0, y0))
         elif ckind == "clear_jade_tray":
-            infill_jade_tray(shell, r, feather=int(clear_op.get("feather", 6)))
+            brgb = tuple(clear_op["baseRgb"]) if clear_op.get("baseRgb") else (36, 108, 84)
+            infill_jade_tray(shell, r, feather=int(clear_op.get("feather", 6)), base_rgb=brgb)
         elif ckind == "parchment_bilinear":
             infill_shell_rect_bilinear(
                 shell,

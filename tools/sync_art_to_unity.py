@@ -174,7 +174,7 @@ def main() -> None:
             total_bytes += sz
             synced.append({"path": rel, "bytes": sz, "sha256": sha256_file(CLIENT_ART_DIR / rel)})
 
-    # Remove stale synced files (including physically pruned themes) while keeping Unity .meta files for live assets
+    # Remove stale synced files & pruned theme directories (including orphan dir .meta files)
     for sub in SYNC_SUBDIRS:
         dst_sub = CLIENT_ART_DIR / sub
         if not dst_sub.exists():
@@ -183,6 +183,9 @@ def main() -> None:
             if p.is_dir():
                 if not any(p.iterdir()):
                     p.rmdir()
+                    dir_meta = p.with_name(p.name + ".meta")
+                    if dir_meta.exists():
+                        dir_meta.unlink()
                 continue
             if p.suffix == ".meta":
                 target = p.with_suffix("")
@@ -193,6 +196,13 @@ def main() -> None:
             if rel not in expected_rels:
                 p.unlink()
                 removed += 1
+        # Second pass to clean any directory that became empty after orphan .meta cleanup
+        for p in sorted(dst_sub.rglob("*"), reverse=True):
+            if p.is_dir() and not any(p.iterdir()):
+                p.rmdir()
+                dir_meta = p.with_name(p.name + ".meta")
+                if dir_meta.exists():
+                    dir_meta.unlink()
 
     ns_count = emit_nine_slice_borders()
     manifest = {

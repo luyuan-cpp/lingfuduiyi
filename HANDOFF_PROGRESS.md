@@ -17,6 +17,14 @@
 
 ## 2. 已完成并实机/实测验证的里程碑
 
+- [x] **一端三风格（`dao_q` / `coc_cartoon` / `native`）+ Unity `SpriteAtlas V2` 图集 Icon 模式 + `-GameTheme` 构建期物理裁剪**：
+  - 全量补齐第二套 `coc_cartoon`（欧美明亮卡通奇幻，100% 原创无侵权）与第三套 `native`（青瓷星澜轻奢仙侠风，与暖金新春风强烈反差）各 5 份商业级预览母图（`hall`/`battle_hud`/`modes` + 透明角色 + 三层明度分离棋盘，均经本地已登录 Codex `gpt-image-2.6-sunburst`/`max` 生成并落盘 `.generation.json` 回执），6 套新增 UI 全部完成同源 1:1 切图（`staticMaxDiff == 0`）；
+  - 升级 `LingfuUiSpriteAtlasPrebuild.cs`（`EditorSettings.spritePackerMode` 回读验证为 `SpriteAtlasV2`，按风格产出 `Atlas_UI_Common_<theme>` 与 `Atlas_Icons_<theme>` 共 6 张图集、**666 枚精灵打包**，硬锁 `padding=4`、禁旋转/紧排、排除 `shell_empty.png`）与 `LingfuThemeResolver.cs`（`IThemeAssetResolver` 优先走 `SpriteAtlas.GetSprite` 并按 `Resources/ThemeLayouts/<theme>_<screen>.json` 实时 1:1 坐标对齐）；
+  - 升级 `tools/sync_art_to_unity.py`、`tools/build_cdn_bundles.py`、`tools/build_client.ps1` 与 `LingfuBuildPipeline.cs` 支持 `-GameTheme dao_q|coc_cartoon|native|all`（对应宏 `GAME_THEME_*`），单风格出包物理裁剪其余两套主题，实测 3 套单风格与全量模式 `core-boot.zip` 均严格 `<= 2.57 MiB (< 4 MiB)`。
+- [x] **45 秒零说教非阻断互动新手引导 + 三大「凭什么玩我们」独创差异化实装**：
+  - 新增 `LingfuInteractiveTutorial.cs`：首局实战无灰屏锁死，通过非阻断浮层气泡与呼吸高亮指向真实手牌/化劲/五行合体/结束回合按钮，常驻「老玩家跳过引导」，完成后持久化 `PlayerPrefs` 并可在主厅「初入云台」随时重温；
+  - 实装 **五行联机/金蟾合体绝招（`BtnWuxingCombo`）**、**结算 6 位同局挑衅码一键复制与复刻（`BtnResultCopyChallengeCode`）** 及良心阁 **1 局免费纯外观试穿 / 8.5 折缺口补齐报价** 入口（硬锁 `combat_bonus == 0`）；
+  - 实跑 Unity `7000.0.0a23` + URP `17.7.0` 严格 `SelfCheck`（`ok: true`，`total_sprites_bound: 985`、`sprite_atlas_v2_count: 6`、`sprite_atlas_v2_packed_sprites: 666`、`nine_slice_verified: 93/93`、`interactive_tutorial_wired: true`、`wuxing_combo_wired: true`、`challenge_code_wired: true`）并实拍 16 张 `1920x1080` URP 截屏（`client/IntegrationReports/fidelity/01..16_*.png`）逐张目检通过。
 - [x] **9 屏商业级 1:1 UI 零差别重做 + Unity 7000 URP 17.7.0 实机截屏过关（`dao_q` 基准风格）**：
   - 全量 9 屏（`hall`、`battle_hud`、`collection`、`tower`、`fairshop`、`social`、`result`、`modes`、`draft_pick`）经本地已登录 Codex（`gpt-image-2.6-sunburst` / `max`）生成商业母图，由 `tools/slice_ui_master_1to1.py` 同源原位掏空 `shell_empty.png` + 直切 `slices/*.png` + `layout.json`（全 9 屏 `staticMaxDiff == 0`），并经 `LingfuUi1to1Kit.cs` 在 Unity 7000 URP `17.7.0` 中 `scale=1.000` 像素 1:1 装配；
   - 新增 `client/NuGet.config` 修复无 VS 机器的 Unity 7000 `NuGetSdkResolver` 报错；`LingfuSceneBuilder.BuildAllFromCli` 全绿（`total_sprites_bound: 933`、`master1to1_screens_verified: 9`、`nine_slice_verified: 79/79`、`clip_frames_invalid: 0`、`cdn_boot_bytes: 2692036 < 4 MiB`）；`LingfuUiFidelityCapture.CaptureAllFromCli` 实拍 9 张 `1920x1080` Unity 截屏落盘 `client/IntegrationReports/fidelity/01..09_*.png` 并逐屏目检通过；详情见 [`docs/UI_1TO1_UPGRADE_REPORT.md`](docs/UI_1TO1_UPGRADE_REPORT.md)。
@@ -76,13 +84,9 @@ pwsh -NoProfile -File tools/build_client.ps1 -Target SelfCheck -UnityPath "$env:
 LF_SHARED_SECRET="<32位以上随机密钥>" LF_PUBLIC_WS_URL="wss://your-domain" docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
-## 4. 持续推进清单与待填入生产凭证
+## 4. 仅剩待办（需渠道/云端生产凭证或本机模块安装）
 
-- **正在推进的核心里程碑**：
-  - [ ] **`SpriteAtlas V2` 图集 Icon 模式 + 一端三风格架构**：升级 `LingfuUiSpriteAtlasPrebuild.cs`（按风格独立输出 `Atlas_UI_Common_<theme>.spriteatlasv2` 与 `Atlas_Icons_<theme>.spriteatlasv2`，`padding=4`、禁旋转/紧排、排除 `1680x944` 大底壳），新增 `LingfuThemeResolver.cs`（`IThemeAssetResolver` + `ThemeManifest`）与 `-GameTheme dao_q|coc_cartoon|native|all` 打包期物理裁剪；
-  - [ ] **`coc_cartoon` 与 `native`（青瓷星澜仙侠风）两套完整预览图与 1:1 切图实装**：用本地 Codex `gpt-image-2.6-sunburst (max)` 补齐核心界面/角色/棋盘预览图并接入运行时一键切风格与 Unity 实机截屏对照；
-  - [ ] **45 秒零说教互动新手引导 + 独创差异化玩法**：`LingfuInteractiveTutorial.cs` 非阻断首局气泡引导（随时可跳过）+ **五行联机/宠物合体绝招** + **结算 6 位同局挑衅码**。
-- **上线前需渠道/云端凭证操作**：
-  - **微信/抖音小游戏真机提审**：为非首包精灵切换 CDN/Addressables 延迟加载，将 `WebGL.data.unityweb` 移至 CDN 托管并填入各渠道正式 AppID/Secret 与支付验签密钥；
-  - **新电脑作图恢复**：原 OpenAI API Key 已停用，换新电脑只需执行一次 `codex login`，调用随仓 `./tools/Invoke-ImageApi.ps1 -ForceCodexFallback`（锁定 `gpt-image-2.6-sunburst` + `max` 画质）即可无缝生图；
-  - **可选免费大模型慢脑 Key**：按 `server-battle/config/free_llm_providers.json` 配置对应免费供应商环境变量（不配则 0ms 自动回退本地快脑）。
+- **微信/抖音小游戏真机提审**：本机 Unity 7000 尚未安装 `WebGL Build Support` 模块（上台机器已实编通过 0 错）；提审前需将 `LingfuArtRegistry` 非首包精灵改为 CDN/Addressables 按需延迟加载、托管 `WebGL.data.unityweb` 并填入正式渠道 AppID/Secret 与支付验签密钥。
+- **Windows 智能应用控制提示**：本机 Smart App Control (`WinError 4551`) 会拦截运行本地刚编译的未签名 Go `.exe`（影响 `internal/payment` 单测二进制与 `tools/e2e_fullstack_test.py` 启动临时二进制）；`server-battle` 全量单测与 `lf_lobby` 编译 + `internal/lobby` 单测均已全绿通过，可在 Linux CI / Docker 容器或关闭 SAC 环境复跑全量 13 阶段 E2E。
+- **新电脑作图恢复**：原 OpenAI API Key 已停用，换新电脑只需执行一次 `codex login`，调用随仓 `./tools/Invoke-ImageApi.ps1 -ForceCodexFallback`（锁定 `gpt-image-2.6-sunburst` + `max` 画质）即可无缝继续 2D 生图；若需 3D 模型优先检测本机 Tripo。
+- **可选免费大模型慢脑 Key**：按 `server-battle/config/free_llm_providers.json` 配置对应免费供应商环境变量（不配则 0ms 自动回退本地快脑）。
