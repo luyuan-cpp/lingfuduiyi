@@ -190,12 +190,18 @@ def clear_text_interior_eroded(
         if a < 180:
             return False
         if fill_kind == "jade":
-            # Deep celadon-jade plaque background: green dominates red, medium-dark luminance
-            return g >= r + 14 and g >= b - 10 and 24 <= g <= 135 and r <= 85
+            # Deep celadon-jade / emerald plaque background: green dominates red
+            return g >= r + 14 and g >= b - 10 and 24 <= g <= 165 and r <= 95
         if fill_kind == "vermilion":
-            return r >= g + 35 and r >= b + 35 and 95 <= r <= 215
-        # Ivory/parchment button background: warm cream, clearly distinct from dark ink text (r < 95)
-        return r >= 175 and g >= 155 and b >= 115 and abs(r - g) <= 32 and (r - b) <= 85
+            return r >= g + 35 and r >= b + 35 and 95 <= r <= 230
+        if fill_kind == "amber":
+            # Warm sunlit golden-oak / amber cartoon button background (distinct from dark brown ink text r < 95)
+            return r >= 165 and g >= 95 and b <= 115 and r > g + 20 and g > b + 30
+        if fill_kind == "indigo":
+            # Deep starlight-indigo porcelain plaque background (distinct from pale silver-white text)
+            return b >= r + 16 and b >= 65 and b <= 195 and r <= 125 and g <= 155
+        # Ivory/parchment/porcelain button background: light neutral, clearly distinct from dark ink text (r < 95)
+        return r >= 170 and g >= 155 and b >= 115 and max(r, g, b) - min(r, g, b) <= 95
 
     bg_mask = [[False] * w for _ in range(h)]
     for y in range(h):
@@ -516,10 +522,10 @@ def infill_shell_rect_bilinear(
                 px[x, y] = (fr, fg, fb, 255)
 
 
-def extract_and_verify_screen(spec: dict[str, Any]) -> dict[str, Any]:
+def extract_and_verify_screen(spec: dict[str, Any], master_root: Path = MASTER_ROOT) -> dict[str, Any]:
     """Run Xuanming 1:1 triplet generation (shell_empty + slices + layout.json + qa_composite)."""
     screen_id = spec["screenId"]
-    sdir = MASTER_ROOT / screen_id
+    sdir = master_root / screen_id
     master_path = sdir / "master_approved.png"
     if not master_path.exists():
         raise FileNotFoundError(f"Missing master image: {master_path}")
@@ -547,7 +553,7 @@ def extract_and_verify_screen(spec: dict[str, Any]) -> dict[str, Any]:
         r = tuple(clear_op["rect"])
         x0, y0, rw, rh = r
         ckind = clear_op.get("kind", "parchment")
-        if ckind in ("clear_jade", "clear_vermilion", "clear_ivory"):
+        if ckind in ("clear_jade", "clear_vermilion", "clear_ivory", "clear_amber", "clear_indigo"):
             sub = shell.crop((x0, y0, x0 + rw, y0 + rh))
             fk = ckind.split("_", 1)[1]
             sub_clean = clear_text_interior_eroded(
@@ -641,6 +647,20 @@ def extract_and_verify_screen(spec: dict[str, Any]) -> dict[str, Any]:
                 crop,
                 fill_kind="ivory",
                 safe_margin=tuple(sl.get("safeMargin", (20, 10, 20, 10))),
+                erode_px=int(sl.get("erodePx", 2)),
+            )
+        elif mode in ("clear_amber", "clear_indigo"):
+            fk = mode.split("_", 1)[1]
+            crop = cutout_from_paper_border_flood(
+                crop,
+                solid_inset=tuple(sl.get("solidInset", (16, 10))),
+                low_thresh=float(sl.get("lowThresh", 18.0)),
+                high_thresh=float(sl.get("highThresh", 42.0)),
+            )
+            crop = clear_text_interior_eroded(
+                crop,
+                fill_kind=fk,
+                safe_margin=tuple(sl.get("safeMargin", (24, 12, 24, 12))),
                 erode_px=int(sl.get("erodePx", 2)),
             )
         else:
@@ -784,12 +804,14 @@ def extract_and_verify_screen(spec: dict[str, Any]) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Xuanming 1:1 UI same-source slicer and QA verifier")
     parser.add_argument("--spec", required=True, help="Path to JSON slicing specification file")
+    parser.add_argument("--master-root", default=str(MASTER_ROOT), help="Root directory containing <screenId>/master_approved.png")
     args = parser.parse_args()
+    mroot = Path(args.master_root)
     specs = json.loads(Path(args.spec).read_text(encoding="utf-8"))
     if isinstance(specs, dict):
         specs = [specs]
     for sp in specs:
-        extract_and_verify_screen(sp)
+        extract_and_verify_screen(sp, master_root=mroot)
 
 
 if __name__ == "__main__":

@@ -1,12 +1,15 @@
 ﻿<#
 .SYNOPSIS
-  Cross-platform Unity CLI build runner for 《灵符对弈》 (Windows64 / WebGL / Android / iOS).
-  Uses repository-relative paths and $env:UNITY_EDITOR_PATH so it works on any machine.
+  Cross-platform Unity CLI build runner for 《灵符对弈》 (SelfCheck / CaptureFidelity / Windows64 / WebGL / Android / iOS)
+  with One-Client Three-Themes physical stripping (-GameTheme dao_q | coc_cartoon | native | all).
 #>
 param(
-    [ValidateSet("SelfCheck", "Windows64", "WebGL", "Android", "iOS")]
+    [ValidateSet("SelfCheck", "CaptureFidelity", "Windows64", "WebGL", "Android", "iOS")]
     [string]$Target = "Windows64",
-    [string]$UnityPath = $env:UNITY_EDITOR_PATH
+    [ValidateSet("all", "dao_q", "coc_cartoon", "native")]
+    [string]$GameTheme = "all",
+    [string]$UnityPath = $env:UNITY_EDITOR_PATH,
+    [switch]$SkipArtSync
 )
 
 $ErrorActionPreference = "Stop"
@@ -22,24 +25,48 @@ if (-not (Test-Path $UnityPath)) {
     throw "Unity executable not found at: $UnityPath"
 }
 
-$methodMap = @{
-    "SelfCheck" = "Lingfu.Editor.LingfuSceneBuilder.BuildAllFromCli"
-    "Windows64" = "Lingfu.Editor.LingfuBuildPipeline.BuildWindows64FromCli"
-    "WebGL"     = "Lingfu.Editor.LingfuBuildPipeline.BuildWebGLFromCli"
-    "Android"   = "Lingfu.Editor.LingfuBuildPipeline.BuildAndroidFromCli"
-    "iOS"       = "Lingfu.Editor.LingfuBuildPipeline.BuildIOSFromCli"
+if (-not $SkipArtSync) {
+    $pyCmd = Get-Command python -ErrorAction SilentlyContinue
+    if ($pyCmd) {
+        & $pyCmd.Source (Join-Path $RepoRoot "tools\sync_art_to_unity.py") --theme $GameTheme
+        if ($LASTEXITCODE -ne 0) { throw "sync_art_to_unity.py failed" }
+        & $pyCmd.Source (Join-Path $RepoRoot "tools\build_cdn_bundles.py") --theme $GameTheme
+        if ($LASTEXITCODE -ne 0) { throw "build_cdn_bundles.py failed" }
+    } elseif (Get-Command uv -ErrorAction SilentlyContinue) {
+        uv run --python 3.12 (Join-Path $RepoRoot "tools\sync_art_to_unity.py") --theme $GameTheme
+        if ($LASTEXITCODE -ne 0) { throw "sync_art_to_unity.py failed" }
+        uv run --python 3.12 (Join-Path $RepoRoot "tools\build_cdn_bundles.py") --theme $GameTheme
+        if ($LASTEXITCODE -ne 0) { throw "build_cdn_bundles.py failed" }
+    }
 }
 
-$logFile = Join-Path $ReportDir ("unity_build_" + $Target.ToLowerInvariant() + ".log")
-$args = @(
-    "-batchmode", "-nographics", "-quit",
-    "-projectPath", $ClientDir,
+$methodMap = @{
+    "SelfCheck"       = "Lingfu.Editor.LingfuSceneBuilder.BuildAllFromCli"
+    "CaptureFidelity" = "Lingfu.Editor.LingfuUiFidelityCapture.CaptureAllFromCli"
+    "Windows64"       = "Lingfu.Editor.LingfuBuildPipeline.BuildWindows64FromCli"
+    "WebGL"           = "Lingfu.Editor.LingfuBuildPipeline.BuildWebGLFromCli"
+    "Android"         = "Lingfu.Editor.LingfuBuildPipeline.BuildAndroidFromCli"
+    "iOS"             = "Lingfu.Editor.LingfuBuildPipeline.BuildIOSFromCli"
+}
+
+$logFile = Join-Path $ReportDir ("unity_build_" + $Target.ToLowerInvariant() + "_" + $GameTheme + ".log")
+$argList = @("-batchmode")
+if ($Target -ne "CaptureFidelity") { $argList += "-nographics" }
+$argList += @(
+    "-quit",
+    "-projectPath", "`"$ClientDir`"",
     "-executeMethod", $methodMap[$Target],
-    "-logFile", $logFile
+    "-gameTheme", $GameTheme,
+    "-logFile", "`"$logFile`""
 )
 
-Write-Host "[build_client] Running Unity $Target ($($methodMap[$Target]))..."
-$proc = Start-Process -FilePath $UnityPath -ArgumentList $args -Wait -PassThru
+Write-Host "[build_client] Running Unity $Target (theme=$GameTheme, method=$($methodMap[$Target]))..."
+$psi = New-Object System.Diagnostics.ProcessStartInfo
+$psi.FileName = $UnityPath
+$psi.Arguments = ($argList -join " ")
+$psi.UseShellExecute = $false
+$proc = [System.Diagnostics.Process]::Start($psi)
+$proc.WaitForExit()
 Write-Host "[build_client] ExitCode=$($proc.ExitCode)"
 if ($proc.ExitCode -ne 0) {
     if (Test-Path $logFile) { Get-Content $logFile -Tail 60 }

@@ -8,6 +8,7 @@ atlases on demand from CDN / Addressables.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import zipfile
@@ -59,6 +60,10 @@ def sha256_bytes(data: bytes) -> str:
 def pack_group(rel: str) -> str:
     if rel in BOOT_ALLOW_PATHS:
         return "core-boot"
+    if rel.startswith("themes/"):
+        parts = rel.split("/", 2)
+        tname = parts[1] if len(parts) >= 2 else "extra"
+        return f"remote-theme-{tname}"
     if rel.startswith("ui/master1to1/"):
         return "remote-ui-master1to1"
     if rel.startswith(("boards/", "scenes/")):
@@ -86,6 +91,10 @@ def pack_group(rel: str) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Build < 4 MiB minigame boot bundle + per-theme CDN manifest")
+    parser.add_argument("--theme", choices=["all", "dao_q", "coc_cartoon", "native"], default="all")
+    args = parser.parse_args()
+
     if not CLIENT_ART_DIR.exists():
         raise SystemExit("Run tools/sync_art_to_unity.py first.")
 
@@ -97,7 +106,17 @@ def main() -> None:
         if not p.is_file() or p.name == "art_sync_manifest.json" or p.suffix == ".meta":
             continue
         rel = p.relative_to(CLIENT_ART_DIR).as_posix()
+        if rel.startswith("themes/") and args.theme != "all":
+            parts = rel.split("/", 2)
+            if len(parts) >= 2 and parts[1] != args.theme:
+                continue
         groups.setdefault(pack_group(rel), []).append(p)
+
+    # Remove stale theme zips not included in the active build
+    active_zips = {f"{grp}.zip" for grp in groups}
+    for old_zip in CDN_DIST_DIR.glob("remote-theme-*.zip"):
+        if old_zip.name not in active_zips:
+            old_zip.unlink()
 
     bundles = []
     boot_bytes = 0
@@ -127,7 +146,8 @@ def main() -> None:
         )
 
     manifest = {
-        "schema": "lingfuduiyi.cdn-manifest.v1",
+        "schema": "lingfuduiyi.cdn-manifest.v2",
+        "build_theme": args.theme,
         "boot_bytes": boot_bytes,
         "boot_limit_bytes": MAX_BOOT_PACKAGE_BYTES,
         "bundles": bundles,
@@ -135,7 +155,7 @@ def main() -> None:
     (STREAMING_DIR / "cdn_manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    print(f"CDN_OK boot={boot_bytes / 1048576:.3f}MiB (<4MiB) bundles={len(bundles)}")
+    print(f"CDN_OK theme={args.theme} boot={boot_bytes / 1048576:.3f}MiB (<4MiB) bundles={len(bundles)}")
     for b in bundles:
         print(f"  - {b['name']:24s} {b['file_count']:4d} files  {b['bytes'] / 1048576:6.2f} MiB")
 
