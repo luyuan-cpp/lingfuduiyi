@@ -20,6 +20,7 @@ CLIENT_ART_DIR = ROOT / "client" / "Assets" / "Art"
 
 SYNC_SUBDIRS = [
     "ui/controls",
+    "ui/master1to1",
     "ui/icons",
     "ui/rank",
     "ui/empty",
@@ -35,6 +36,9 @@ SYNC_SUBDIRS = [
     "animations",
     "audio",
 ]
+
+# Skip QA/master source bloat inside ui/master1to1 (keep only runtime shell_empty.png, slices/*.png, layout.json)
+MASTER1TO1_SKIP_NAMES = {"master_approved.png", "master_1920x1080.png", "qa_composite.png"}
 
 
 def sha256_file(path: Path) -> str:
@@ -56,29 +60,48 @@ def copy_if_changed(src: Path, dst: Path) -> tuple[bool, int]:
 
 def emit_nine_slice_borders() -> int:
     src_manifest = ART_DIR / "ui" / "controls" / "manifest.json"
-    if not src_manifest.exists():
-        return 0
-    data = json.loads(src_manifest.read_text(encoding="utf-8"))
     borders = []
     seen = set()
-    for ctrl in data.get("controls", []):
-        for v in ctrl.get("variants", []):
-            if not v.get("nineSlice"):
-                continue
-            bp = v.get("borderLBRTPixels") or []
-            if len(bp) != 4:
-                continue
-            fname = Path(v["file"]).name
-            if fname in seen:
-                continue
-            seen.add(fname)
-            borders.append({
-                "file": fname,
-                "l": float(bp[0]),
-                "b": float(bp[1]),
-                "r": float(bp[2]),
-                "t": float(bp[3]),
-            })
+    if src_manifest.exists():
+        data = json.loads(src_manifest.read_text(encoding="utf-8"))
+        for ctrl in data.get("controls", []):
+            for v in ctrl.get("variants", []):
+                if not v.get("nineSlice"):
+                    continue
+                bp = v.get("borderLBRTPixels") or []
+                if len(bp) != 4:
+                    continue
+                fname = Path(v["file"]).name
+                if fname in seen:
+                    continue
+                seen.add(fname)
+                borders.append({
+                    "file": fname,
+                    "l": float(bp[0]),
+                    "b": float(bp[1]),
+                    "r": float(bp[2]),
+                    "t": float(bp[3]),
+                })
+    # Also include 9-slice borders from Xuanming 1:1 master layout.json slices
+    master_root = ART_DIR / "ui" / "master1to1"
+    if master_root.exists():
+        for lp in sorted(master_root.glob("*/layout.json")):
+            ldata = json.loads(lp.read_text(encoding="utf-8"))
+            sid = ldata.get("screenId", lp.parent.name)
+            for sl in ldata.get("slices", []):
+                sb = sl.get("sliceBorder") or []
+                if len(sb) == 4 and any(v > 0 for v in sb):
+                    key = f"master1to1/{sid}/slices/{Path(sl['file']).name}"
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    borders.append({
+                        "file": key,
+                        "l": float(sb[0]),
+                        "b": float(sb[1]),
+                        "r": float(sb[2]),
+                        "t": float(sb[3]),
+                    })
     out_path = CLIENT_ART_DIR / "ui" / "controls" / "nine_slice_borders.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps({"borders": borders}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -104,6 +127,8 @@ def main() -> None:
             if not p.is_file():
                 continue
             if p.suffix.lower() not in (".png", ".jpg", ".json", ".wav"):
+                continue
+            if sub == "ui/master1to1" and (p.name in MASTER1TO1_SKIP_NAMES or p.name.endswith(".generation.json")):
                 continue
             rel = p.relative_to(ART_DIR).as_posix()
             expected_rels.add(rel)

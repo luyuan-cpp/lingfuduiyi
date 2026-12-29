@@ -59,6 +59,8 @@ def sha256_bytes(data: bytes) -> str:
 def pack_group(rel: str) -> str:
     if rel in BOOT_ALLOW_PATHS:
         return "core-boot"
+    if rel.startswith("ui/master1to1/"):
+        return "remote-ui-master1to1"
     if rel.startswith(("boards/", "scenes/")):
         return "remote-boards-scenes"
     if rel.startswith("cards/"):

@@ -235,8 +235,15 @@ if (-not $DisableCodexFallback) {
         if ($codexCmd) { $codexExe = $codexCmd.Source }
     }
     if ($codexExe) {
-        $loginOut = (& $codexExe login status 2>&1 | Out-String).Trim()
-        $loginOk = ($LASTEXITCODE -eq 0) -and ($loginOut -match 'Logged in')
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $loginOut = (& $codexExe login status 2>&1 | ForEach-Object { "$_" } | Out-String).Trim()
+            $loginExit = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $prevEap
+        }
+        $loginOk = ($loginExit -eq 0) -and ($loginOut -match 'Logged in')
         if ($loginOk) {
             if ($outDir) { New-Item -ItemType Directory -Force -Path $outDir | Out-Null }
             $outName = [System.IO.Path]::GetFileName($fullOutput)
@@ -287,8 +294,14 @@ $fullOutput
                 }
                 $codexArgs += '-'
 
-                $codexRawOut = ($codexPrompt | & $codexExe @codexArgs 2>&1 | Out-String)
-                $codexExit = $LASTEXITCODE
+                $prevEap2 = $ErrorActionPreference
+                $ErrorActionPreference = 'Continue'
+                try {
+                    $codexRawOut = ($codexPrompt | & $codexExe @codexArgs 2>&1 | ForEach-Object { "$_" } | Out-String)
+                    $codexExit = $LASTEXITCODE
+                } finally {
+                    $ErrorActionPreference = $prevEap2
+                }
                 $rawLastMsg = if (Test-Path $lastMsgFile) { Get-Content -Raw -Encoding UTF8 $lastMsgFile } else { '' }
                 $lastMsg = if ($null -ne $rawLastMsg) { $rawLastMsg.Trim() } else { '' }
 

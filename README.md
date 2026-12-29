@@ -2,7 +2,7 @@
 
 全主流热门平台 **1–5 人弹性多人联机**道家 Q 版春节卡牌对弈与秘境共斗游戏（**3 大运行时底座：PC 桌面端 + 原生移动端/鸿蒙 + WebGL/WASM 国内外小游戏，预留主机平台**）。
 
-> 换电脑无缝接续与全量核验清单见 [`HANDOFF_PROGRESS.md`](HANDOFF_PROGRESS.md)；完整架构与良心商业化说明见 [`docs/ARCHITECTURE_AND_FAIRPLAY.md`](docs/ARCHITECTURE_AND_FAIRPLAY.md)；6,000 局蒙特卡洛数值平衡报告见 [`docs/BALANCE_MONTE_CARLO_REPORT.md`](docs/BALANCE_MONTE_CARLO_REPORT.md)；5 维度 Skills 审计报告见 [`docs/FIVE_DIMENSION_AUDIT_AND_OPTIMIZATION_REPORT.md`](docs/FIVE_DIMENSION_AUDIT_AND_OPTIMIZATION_REPORT.md)。
+> 换电脑无缝接续与全量核验清单见 [`HANDOFF_PROGRESS.md`](HANDOFF_PROGRESS.md)；完整架构与良心商业化说明见 [`docs/ARCHITECTURE_AND_FAIRPLAY.md`](docs/ARCHITECTURE_AND_FAIRPLAY.md)；玄冥 1:1 商业级 UI 与图集规范见 [`docs/UI_COMMERCIAL_1TO1_PIPELINE.md`](docs/UI_COMMERCIAL_1TO1_PIPELINE.md) 与 [`docs/UI_1TO1_UPGRADE_REPORT.md`](docs/UI_1TO1_UPGRADE_REPORT.md)；6,000 局蒙特卡洛数值平衡报告见 [`docs/BALANCE_MONTE_CARLO_REPORT.md`](docs/BALANCE_MONTE_CARLO_REPORT.md)；5 维度 Skills 审计报告见 [`docs/FIVE_DIMENSION_AUDIT_AND_OPTIMIZATION_REPORT.md`](docs/FIVE_DIMENSION_AUDIT_AND_OPTIMIZATION_REPORT.md)。
 
 ## 仓库与 Submodule 结构（统一归属 `luyuan-cpp` 账号）
 
@@ -39,16 +39,32 @@ python ./tools/e2e_fullstack_test.py
 python ./tools/balance_monte_carlo.py
 ```
 
+## 一端三风格架构 & `SpriteAtlas V2` 图集 Icon 模式 + 1:1 商业 UI
+
+- **1 个客户端 = 3 套视觉风格（玩法/数值/协议 100% 共用，不同风格同房无缝联机）**：
+  - **`dao_q`**：道家 Q 版新春国风（已落地全部 9 屏 1:1 商业 UI + 1,938 全量终版资产）；
+  - **`coc_cartoon`**：欧美明亮卡通奇幻风（100% 原创厚涂高饱和 Q 比例 UI + 角色 + 棋盘）；
+  - **`native`**：青瓷星澜轻奢仙侠风（冰裂青瓷/琉璃月白/星砂鎏金，与 `dao_q` 形成鲜明反差）。
+- **构建标志按风格物理裁剪（守护小游戏首包 ≤ 4 MiB）**：支持 `-GameTheme dao_q|coc_cartoon|native|all`（对应宏 `GAME_THEME_DAO_Q` / `GAME_THEME_COC_CARTOON` / `GAME_THEME_NATIVE` / `GAME_THEME_ALL`），单风格打包时其余 2 套资源物理不进包。
+- **`xuanming-ui-1to1-fidelity` + `SpriteAtlas V2` 图集 Icon 模式**：全部 UI 图标、按钮、页签与九宫格切片按风格合批进 `Atlas_UI_Common_<theme>.spriteatlasv2` 与 `Atlas_Icons_<theme>.spriteatlasv2`（`Padding >= 4px`、`Allow Rotation = Off`、`Tight Packing = Off`、关 Mipmap、运行时统一经 `SpriteAtlas.GetSprite(key)` 读取）；9 屏全套 `1920x1080` / `1680x944` `scale=1.000` 实机截屏 `staticMaxDiff == 0`。
+
+## 「凭什么玩我们」三大独创特色与 45 秒零说教互动引导
+
+1. **五行联机合体绝招 + 全队庆典高光**：1–5 人共斗（及单人局由免费默认招财金蟾桌宠协同）攒满五行相生共鸣一键触发满屏合体爆发演出。
+2. **活人感双脑 PVE + 6 位码整活规则工坊**：快脑 Utility AI + 慢脑免费大模型免重启热换路由器 + 玩家自创 6 位码 PVE/残局挑战码。
+3. **3 分钟极速立誓倍筹 + 结算 6 位同局挑衅码**：6 回合同步极速 + `立誓倍筹 x2` 心理翻倍 + 结算一键生成 6 位同种子挑衅码发群约战。
+4. **45 秒零说教非阻断互动新手引导**：首局非阻断气泡 + 目标高亮箭头 4 步教会核心循环，全程提供「老玩家跳过引导」，持久化存档永不复扰且支持设置重温。
+
 ## Unity 接入与出包步骤
 
-1. 用 **Unity 7000.0.0a22** 打开 `client/` 目录，或配置 `$env:UNITY_EDITOR_PATH` 使用批处理脚本一键执行：
+1. 用 **Unity 7000（7000.0.0a22 / 7000.0.0a23 + URP 17.7.0）** 打开 `client/` 目录，或配置 `$env:UNITY_EDITOR_PATH` 使用批处理脚本一键执行：
    ```powershell
-   pwsh -NoProfile -File tools/build_client.ps1 -Target SelfCheck
-   pwsh -NoProfile -File tools/build_client.ps1 -Target WebGL
-   pwsh -NoProfile -File tools/build_client.ps1 -Target Windows64
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target SelfCheck -GameTheme dao_q
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target WebGL -GameTheme dao_q
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target Windows64 -GameTheme coc_cartoon
    ```
-2. `Assets/Editor/LingfuArtAssetPostprocessor.cs` 自动应用 46 项春节 UI 精确九宫格边距、Android/iOS ASTC 6x6 与 WebGL 压缩策略。
-3. 菜单 **`灵符对弈 / 1. 扫描 Assets/Art 并生成联机主场景与自检`** 生成 `Assets/Resources/LingfuArtRegistry.asset`、`Assets/Scenes/LingfuMain.unity` 与校验报告 `IntegrationReports/unity_batch_verification.json`。
+2. `Assets/Editor/LingfuArtAssetPostprocessor.cs` 自动应用全部 79 项九宫格边距与平台压缩策略，`LingfuUiSpriteAtlasPrebuild.cs` 自动烘焙分风格 `SpriteAtlas V2`。
+3. 菜单 **`灵符对弈 / 1. 扫描 Assets/Art 并生成 1:1 商业 UI 主场景与自检`** 生成 `Assets/Resources/LingfuArtRegistry.asset`、`Assets/Scenes/LingfuMain.unity` 与 `IntegrationReports/unity_batch_verification.json`；菜单 **`2. 1:1 离屏视觉还原截屏校验 (1920x1080)`** 导出全 9 屏真机 1920×1080 截屏。
 
 ## 公网生产部署与状态备份
 
@@ -56,10 +72,10 @@ python ./tools/balance_monte_carlo.py
 - **免费大模型慢脑热换**：见 [`server-battle/config/free_llm_providers.json`](server-battle/config/free_llm_providers.json)（零明文 Key，仅读环境变量，`/v1/models` 自动优选最新免费模型，改文件 mtime 免重启热加载）。
 - **原子备份与一键还原**：Windows 使用 [`tools/backup_state.ps1`](tools/backup_state.ps1)，Linux 使用 [`tools/backup_state.sh`](tools/backup_state.sh)（附 SHA-256 校验）。
 
-## 两级自动生图兜底（换电脑零依赖）
+## 模型分工与本地已登录 Codex 生图规范（换电脑零依赖）
 
-- 统一优先调用 `%LOCALAPPDATA%\DaoGameImageApi\Invoke-ImageApi.ps1`；换新电脑可直接调用随仓相对路径脚本 [`tools/Invoke-ImageApi.ps1`](tools/Invoke-ImageApi.ps1)（锁定 `gpt-image-2.6-sunburst` + `max`，零明文 Key 进仓）。
-- 第一顺位自动轮换本机 DPAPI 密钥库或 `$env:OPENAI_API_KEY`；全部不可用时自动切换第二顺位本机已登录 `codex exec`；换新电脑仅需配 `$env:OPENAI_API_KEY` 或执行一次 `codex login` 即可无缝恢复。
+- 全部 2D UI / 角色 / 地图生图统一调用本机已登录的 **Codex CLI（`gpt-image-2.6-sunburst` + `max` 最高画质）**，通过随仓相对路径脚本 [`tools/Invoke-ImageApi.ps1`](tools/Invoke-ImageApi.ps1) `-ForceCodexFallback` 执行（原 OpenAI API Key 已删除，零明文 Key 进仓）；换新电脑仅需执行一次 `codex login` 即可无缝恢复。
+- 2D/2.5D 角色优先 2D 骨骼动画与精确脚底锚点图集；3D 资产按需检测本机 Tripo 与贴图材质复用。
 
 ## 玩家体验四条硬红线与良心商业化（「不肝、不氪、不像上班、随时玩」）
 

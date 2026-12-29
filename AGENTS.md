@@ -8,8 +8,29 @@
 ## 1. 红线与优先级（强制）
 
 1. **优先级**：`本轮用户显式指令 > 本仓规范（README/CLAUDE/AGENTS） > 全局良心商业化与零拒审红线 > 外部 GameDev Skills`。
-2. **良心商业化 & 零拒审 & 反「像上班」红线**：严禁 Pay-to-Win 卖数值、概率抽卡赌数值、强制插屏广告、绕过官方支付/个人收款码/外链捐赠；严禁每日签到/定时领体力/日清一条龙打卡焦虑；坚持**有空就玩、随时能停、零数值外显纯外观/永久免广/买断 DLC**。
-3. **版本安全**：动手前先看 `git status -sb`，严禁覆盖或回退既有未提交改动；严禁未经用户明确授权执行 `git push` / `git tag`；仓库文档与脚本一律使用相对路径或 `~/.agents/...`，禁止写死本机盘符。
+2. **玩家体验四条硬红线（反「像上班」/ 零 P2W / 不肝 / 零拒审）**：
+   - **不像上班**：严禁每日签到、定点领体力、强制日清一条龙、滚服战力榜逼氪。
+   - **不氪（0 P2W）**：严禁卖数值（商城/外观硬锁 `combat_bonus == 0`）、严禁概率抽卡赌数值；国内无版号小游戏通过 `LF_CHINA_NO_ISBN_HIDE_IAP=true` 物理隐藏实付内购与激励视频。
+   - **不肝（随时玩、随时停）**：单局节奏紧凑可控（3–7 分钟，3 分钟同步极速可选），无体力卡死，支持单人秒开、暂存续局、好友随时开黑与 4 周灵玉蓄水池回归不掉队。
+   - **良心高转化变现**：PC/主机低价买断 + 房主全队共享 DLC；小游戏仅周限额自愿激励视频 + 永久免广卡；纯外观 0 数值陪伴宠物/皮肤/演出 + 1 局免费试穿 + Steam 式 8.5 折缺口补齐 + 好友赠礼（带 HMAC 退款位图回收）+ 4 卷永不过期游历书架。
+3. **版本安全与防掉盘铁律**：动手前先看 `git status -sb`，严禁覆盖或回退既有未提交改动；每完成一个独立功能、修复、图片/UI 产出或文档更新并验证通过后，立即按「子模块（`art` / `client` / `server-battle` / `server-platform`）→ 主控仓指针」顺序执行 `git add`、`git commit` 与 `git push`，禁止 `force push` 与破坏性 `reset --hard`；仓库文档与脚本一律使用相对路径或 `~/.agents/...`，严禁明文 Key 与写死本机盘符。
+
+## 1.5 原版对齐、「凭什么玩我们」独创特色、45 秒零说教引导与一端三风格架构（强制）
+
+1. **原版/品类 100% 对齐 + 「凭什么玩我们」独创杀手锏**：
+   - 先 100% 完整对齐经典策略卡牌/战棋核心循环（法力曲线、随从/法术/法器、嘲讽/疾风、化劲破绽、10 层真 DBG 肉鸽爬塔、现开三选一、异步真人镜像、1v2 斗地主、2v2 双排、3 分钟同步极速立誓倍筹、6 位码残局工坊），在此基础上重点打磨竞品没有的三大独创卖点：
+     - **① 五行联机合体绝招（`wuxing_combo`）**：1–5 人共斗（及单人局由免费默认招财金蟾桌宠协同）触发五行相生连携时，一键引爆全屏「五行合体终结技」与全队共享庆典高光演出；
+     - **② 活人感双脑 PVE + 6 位码整活规则工坊**：快脑 Utility AI + 慢脑多源免费大模型免重启热换路由器（`server-battle/config/free_llm_providers.json`，`/v1/models` 自动追新免费模型 + 18s TTL/战局突变拦截器）+ 玩家自创 6 位码 PVE 模板；
+     - **③ 零门槛 3 分钟极速立誓 + 结算 6 位「同局挑衅码」**：每局结算自动生成 6 位同配置/同种子挑衅码，发群/发评论区一键复刻对决。
+2. **45 秒零说教非阻断互动新手引导**：
+   - 严禁灰屏锁死与大段弹窗说教；首局实战中通过**非阻断浮层气泡 + 目标高亮箭头** 45 秒内自然走完 4 步（① 点击灵符出牌 → ② 化劲守势触发破绽 → ③ 英雄技能/五行合体爆发 → ④ 结束回合与休闲变体入口），全程右上角常驻 **「老玩家跳过引导」**，完成后持久化 `PlayerPrefs`/云存档永不重复打扰，并支持设置按钮随时重温。
+3. **一端三风格架构（UI + 角色 + 地图三版本可切换 + 构建标志物理裁剪）**：
+   - **玩法、数值、碰撞/棋盘规则与联机协议 100% 共用**，三套独立视觉风格归档于 `art/themes/` 并支持运行时 `IThemeAssetResolver` 逻辑键切肤与打包期 `-GameTheme dao_q|coc_cartoon|native|all` 物理裁剪（单风格小游戏首包严格 ≤ 4 MiB）：
+     - **`dao_q`**：道家 Q 版新春国风（朱砂/鎏金/青玉/宣纸/飞檐灯笼）；
+     - **`coc_cartoon`**：欧美明亮卡通奇幻风（高饱和日景、粗轮廓 Q 比例、暖木石砖草地与立体圆角按钮，100% 原创无侵权）；
+     - **`native`**：青瓷星澜轻奢仙侠风（冰裂青瓷/琉璃月白/星砂鎏金/悬空星坛，与 `dao_q` 暖金节庆风形成鲜明视觉反差）。
+   - **2D/2.5D 角色与 3D 策略**：2D/2.5D 角色优先 2D 骨骼动画（Spine 2D / Unity 2D Animation `SpriteSkin` 分部件换装）与精确脚底锚点图集；若未来扩展 3D 模型优先检测本机 Tripo，能换材质贴图复用原骨骼动画的直接换贴图，结构/UV 不兼容则保持原样不强行硬换。
+   - **先出预览图验收再拆件入图集**：每套风格须先用本地已登录 Codex（`gpt-image-2.6-sunburst` + `max`）出齐 UI、角色、地图预览母图并目视核验，再按 `xuanming-ui-1to1-fidelity` 同源拆件（`staticMaxDiff == 0`）并合入独立 **Unity `SpriteAtlas V2` 图集 Icon 模式**（`Padding >= 4px`、`Allow Rotation = Off`、`Tight Packing = Off`、关 Mipmap、运行时统一经 `SpriteAtlas.GetSprite(key)` 读取，大底壳与高频小图标图集分层不挤爆 2048）。
 
 ## 2. 本项目 5 维度优化优先调用的 GameDev Skills
 
@@ -29,7 +50,7 @@
 
 | 品质板块 | 强制绑定 Skills | 核心落地动作（告别程序美术与拍脑袋调表） | 必交过关证据 |
 |---|---|---|---|
-| **① UI 品质** | `game-ui-workflow`、`game-ui-ux`、`optimize-text-mesh-pro` | 停掉“代码硬拼面板”：先锁 1 页视觉契约（色板/3 级字号/描边/圆角）→ `gpt-image-2.6-sunburst (max)` 3 选 1 定稿 3 张基准母图（大厅/战斗 HUD/结算）→ 同源拆件、9-slice、`SpriteAtlas V2` → 客户端 `scale=1.000` 1:1 落地 | 实机/Editor 截屏与基准母图并排对照 + 安全区/胶囊避让全绿 |
+| **① UI 品质** | `xuanming-ui-1to1-fidelity`、`manage-sprite-atlas`、`game-ui-workflow`、`game-ui-ux`、`optimize-text-mesh-pro` | 停掉“代码硬拼面板”：按 `1920×1080` / `1680×944` 用本地 Codex `gpt-image-2.6-sunburst (max)` 定稿全套商业母图 → 同源拆件（`staticMaxDiff == 0`）、`layout.json`、9-slice、**分风格 `SpriteAtlas V2` 图集 Icon 模式**（`Padding >= 4`、`Rotation/Tight = Off`、`SpriteAtlas.GetSprite`）→ 客户端 `scale=1.000` 1:1 落地 | 实机 1920×1080 离屏截屏与基准母图并排对照 + `SpriteAtlas V2` 核验 + 安全区/胶囊避让全绿 |
 | **② 场景品质** | `dream-loop`、`craft-game-floors`、`shader-programming`、`camera-systems` | 截取现有实机画面生成同构图成品目标图（`.dream-loop/target.png`）→ 强制**三层明度/饱和度分离**（地面远景低饱和，角色/弹幕高对比+脚底投影+边缘光）→ 补环境粒子/水波 Shader + 指数平滑相机 + 色彩分级/暗角 | 优化前后实机截屏对比 + `visual-scorecard` 逐项评分记录 |
 | **③ 角色动作与手感** | `spine-animation-ai`/`sprite-gen`、`unity-animation`、`game-feel`、`create-vfx-effects`/`pixelfx`、`audio-design`、`route-audio-to-mixer-groups` | 动作补齐 **4 段节奏**（前摇 → 挤压拉伸爆发帧 → 30–60ms 命中定帧 → 收招缓冲）+ **受击三连击**（0.08s 白闪 Shader + 击退 + 命中粒子 + `trauma^2` 微震 + 弹跳跳字）+ **音效绑定**（3–5% 随机音高、`AudioMixer` 分贝总线与爆发 Ducking） | 关键动作/受击反馈实测分帧截屏或录屏 + `AudioMixer` 总线核验 |
 | **④ 策划与数值品质** | `gamedev-balance-check` + 品类 Skill（`roguelike`/`card-game`/`tower-defense`/`rpg`）+ `level-design` | 先定硬体验指标（TTK、单局时长、1/3/5 分钟爽点节奏、主流流派胜率差 ≤ 8%）→ **强制写 Python 蒙特卡洛仿真跑 5,000–10,000 局**抓出退化策略与刮痧/暴毙断点 → 严守反「像上班」与零 P2W 红线 | 可复现 Python 仿真脚本 + 通关率/流派/经济曲线报告落盘 `docs/` |
@@ -37,15 +58,12 @@
 **单项目 4 步推进闭环**：① 截实机 3 屏定视觉契约与 `target.png` 靶图 → ② 跑 Python 万局仿真调表并补齐动作 4 段手感与 `AudioMixer` → ③ 按靶图 1:1 换装成品 UI 与三层明暗场景 → ④ 真实编译/冒烟/截屏过关并沉淀复用。
 
 <!-- image-gen-2tier-policy:start -->
-## 2.6 AI 生图两级自动兜底规范（换任意电脑可用，强制）
+## 2.6 模型分工与本地 Codex 2D 生图 / Tripo 3D 规范（换任意电脑可用，强制）
 
-- **统一调用入口（跨电脑相对路径优先）**：优先调用 `%LOCALAPPDATA%\DaoGameImageApi\Invoke-ImageApi.ps1`；换新电脑若尚未初始化本机目录，直接调用随仓脚本 `./tools/Invoke-ImageApi.ps1` 或主控工作区 `scripts/Invoke-ImageApi.ps1`（支持 Windows / macOS / Linux，零明文 Key 进仓）。
-- **两级自动生图顺序（统一锁定 `gpt-image-2.6-sunburst` + `quality: "max"` 最高质量）**：
-  1. **第一顺位（OpenAI API Key）**：优先轮换已配置的 OpenAI API Key（Windows DPAPI 加密密钥库 `keys.dpapi.json` 多 Slot 或跨平台 `$env:OPENAI_API_KEY`），锁定 `gpt-image-2.6-sunburst` + `max` 生成或带参考图编辑；
-  2. **第二顺位（本机已登录 Codex 账号自动接管）**：若未配置 API Key 或全部 API Key 失效/无权限/额度耗尽，脚本自动调用本机已登录的 `codex exec`（内置 `image_generation`，按 `gpt-image-2.6-sunburst` / `max` 最高规格出图并校验 PNG 透明通道与文件头），直接落盘目标 PNG 与 `.generation.json` 回执；
-  3. **最终兜底**：仅当 API Key 与本机 `codex login` 均不可用（返回码 `2`）时停止生图，输出纯功能中文需求正文手动交接 Codex；严禁静默降档画质或用其他低档生图冒充。
-- **换电脑无缝恢复**：在新电脑只需任选其一——① 配置 `$env:OPENAI_API_KEY` / `Manage-Keys.ps1`；或 ② 执行一次 `codex login` 登录本地 Codex 账号——即可直接无缝生图。
-- **每次作图必须诚实汇报四项来源**：① 实际生成通道（`OpenAI API Key · Slot N / masked` 或 `本地已登录 Codex 账号 · local_codex_cli`，严禁混淆）；② 实际调用模型与画质；③ 实际传入参考图；④ 成图与 `.generation.json` 回执路径。
+- **分工**：架构、协议、代码、资源接线、编译与测试由 Gemini 完成；**原 OpenAI API Key 已删除，不再依赖明文或外部 OpenAI API Key**；全部 2D UI/角色/地图生图统一调用本机已登录的 **Codex CLI（`codex exec --enable image_generation`，锁定 `gpt-image-2.6-sunburst` + `max` 最高规格）**，通过随仓 `./tools/Invoke-ImageApi.ps1 -ForceCodexFallback` 或 `%LOCALAPPDATA%\DaoGameImageApi\Invoke-ImageApi.ps1 -ForceCodexFallback` 执行（支持 Windows / macOS / Linux，零明文 Key 进仓）。
+- **换电脑无缝恢复**：在新电脑仅需执行一次 `codex login` 登录本地 Codex 账号，即可无缝继续 2D 最高画质生图；若需 3D 模型则优先检测并调用本机已安装的 **Tripo**（如有）。
+- **最终兜底**：仅当本机 `codex` 未安装/未登录或调用失败时停止生图，直接输出纯功能中文需求正文手动交接 Codex（Codex 仅作图切图，不碰代码与协议）；严禁静默降档画质或用其他低档生图冒充。
+- **每次作图必须诚实汇报四项来源**：① 实际生成通道（`本地已登录 Codex 账号 · local_codex_cli`）；② 实际调用模型与画质（`gpt-image-2.6-sunburst` / `max`，若工具未回传核验字段须如实标注）；③ 实际传入参考图路径；④ 成图与 `.generation.json` 回执路径。
 <!-- image-gen-2tier-policy:end -->
 
 ## 3. 必装游戏开发专项 Skills 清单（38 仓全量，来源于 `luyuan-cpp/gamedev-agent-skills-list`）

@@ -1,15 +1,15 @@
 # 《灵符对弈》全栈交付与换电脑无缝接续清单 (`HANDOFF_PROGRESS.md`)
 
-> 更新时间：2026-12-27 · 所有仓库统一归属 **`luyuan-cpp`**（私有美术子模块需使用有 `luyuan-cpp` 权限的 GitHub 账号 `luyuancpp` 拉取）。
+> 更新时间：2026-12-29 · 所有仓库统一归属 **`luyuan-cpp`**（私有美术子模块需使用有 `luyuan-cpp` 权限的 GitHub 账号拉取）。
 
 ## 1. 仓库矩阵与远端核验 Commit SHA
 
 | 角色 | 仓库地址 | 可见性 | 分支 | 远端已推核验 Commit SHA |
 |---|---|---|---|---|
-| 主控仓 | `https://github.com/luyuan-cpp/lingfuduiyi` | Public | `main` | 随本次主控仓提交更新 |
-| 美术子模块 (`art/`) | `https://github.com/luyuan-cpp/lingfuduiyi-art` | **Private** | `main` | `3165a38434b414115769474d112f5c2c6a0e4741`（全量 1,938 文件 / 570.71 MiB 已直接以标准 Git 推至远端，`LFS=0`，换机免受 GitHub LFS 配额限制） |
-| Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | `09671fa437805fc8f6214896c9aa08bbc88315ec` |
-| 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `5d1bef8d107b126d25276f09e5a45c9899fd03f0`（含补齐入仓的 `go/lf_lobby/scripts/sync_upstream_bugfix.ps1`） |
+| 主控仓 | `https://github.com/luyuan-cpp/lingfuduiyi` | Public | `main` | 随每次里程碑提交同步更新 |
+| 美术子模块 (`art/`) | `https://github.com/luyuan-cpp/lingfuduiyi-art` | **Private** | `main` | 含原版 1,938 终版资产 + 9 屏 `dao_q` 商业 1:1 母图/同源切图（持续增量推送，`LFS=0`） |
+| Unity 客户端 (`client/`) | `https://github.com/luyuan-cpp/lingfuduiyi-client` | Public | `main` | 含 Unity 7000 URP 17.7.0 适配、9 屏 1:1 装配、`SpriteAtlas V2`、一端三风格与实机截屏验证 |
+| 平台服 (`server-platform/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-platform` | Public | `main` | `5d1bef8d107b126d25276f09e5a45c9899fd03f0`（零修改上游 `xuanming-server-mmo` 文件，含 `sync_upstream_bugfix.ps1`） |
 | 独立战斗服 (`server-battle/`) | `https://github.com/luyuan-cpp/lingfuduiyi-server-battle` | Public | `main` | `5d5d7a63373e3421ffa5118c4d2562d62c3c6719` |
 
 - **终版美术源私库**：`luyuan-cpp/lingfu-duiyi-art-backup` 分支 `art/lingfu-duiyi` 终版交付提交 `4fb4a8577174e38a71cb0acd81f94d557fcf1a25`（第 72 批终版美术 `e30f8d6353318de34cdb82c27db7c6460e1fe72d`），**772/772 静态用途 + 456/456 计入动作（含肖像衍生共 457 动作包、覆盖全部 90 位角色）全量验收，缺项与待审均为 0**。
@@ -17,6 +17,9 @@
 
 ## 2. 已完成并实机/实测验证的里程碑
 
+- [x] **9 屏商业级 1:1 UI 零差别重做 + Unity 7000 URP 17.7.0 实机截屏过关（`dao_q` 基准风格）**：
+  - 全量 9 屏（`hall`、`battle_hud`、`collection`、`tower`、`fairshop`、`social`、`result`、`modes`、`draft_pick`）经本地已登录 Codex（`gpt-image-2.6-sunburst` / `max`）生成商业母图，由 `tools/slice_ui_master_1to1.py` 同源原位掏空 `shell_empty.png` + 直切 `slices/*.png` + `layout.json`（全 9 屏 `staticMaxDiff == 0`），并经 `LingfuUi1to1Kit.cs` 在 Unity 7000 URP `17.7.0` 中 `scale=1.000` 像素 1:1 装配；
+  - 新增 `client/NuGet.config` 修复无 VS 机器的 Unity 7000 `NuGetSdkResolver` 报错；`LingfuSceneBuilder.BuildAllFromCli` 全绿（`total_sprites_bound: 933`、`master1to1_screens_verified: 9`、`nine_slice_verified: 79/79`、`clip_frames_invalid: 0`、`cdn_boot_bytes: 2692036 < 4 MiB`）；`LingfuUiFidelityCapture.CaptureAllFromCli` 实拍 9 张 `1920x1080` Unity 截屏落盘 `client/IntegrationReports/fidelity/01..09_*.png` 并逐屏目检通过；详情见 [`docs/UI_1TO1_UPGRADE_REPORT.md`](docs/UI_1TO1_UPGRADE_REPORT.md)。
 - [x] **终版全量美术瘦身同步（456+1 动作 + 772 静态 + 12 音效）**：
   - 升级 `tools/slim_art_from_backup.py`（保留 `art/audio/`、按 `accepted-assets.json` 全量提取 457 动作包、归一化 13 处 `-v2`/`runtime-v3` 路径、输出与缩放后贴图精确对齐的 `atlas.json` 含 `rectUnityBottomLeft` 与脚底锚点 `pivotNormalizedUnityBottomLeft`）；
   - 全量核验 `SLIM_OK files=998 anim_pkgs=457 counted_actions=456 lossless=398 src=3923.16MiB -> slim=563.37MiB (85.64% reduction)`、`ANIM_INTEGRITY_OK packages=457 counted_actions=456 wavs=12 invalid_frames=0`；
@@ -73,8 +76,13 @@ pwsh -NoProfile -File tools/build_client.ps1 -Target SelfCheck -UnityPath "$env:
 LF_SHARED_SECRET="<32位以上随机密钥>" LF_PUBLIC_WS_URL="wss://your-domain" docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
-## 4. 仅剩待办（需账号/云端凭证操作）
+## 4. 持续推进清单与待填入生产凭证
 
-- **微信/抖音小游戏真机提审**：为 `LingfuArtRegistry` 的非首包精灵切换 CDN/Addressables 延迟加载，将 `WebGL.data.unityweb` 移至 CDN 托管并填入各渠道正式 AppID/Secret 与支付验签密钥。
-- **后续新增美术作图（新电脑凭证）**：在新电脑任选配置 `$env:OPENAI_API_KEY`（或通过 `Manage-Keys.ps1` 加密落盘）或执行一次 `codex login`，调用随仓 `./tools/Invoke-ImageApi.ps1`（锁定 `gpt-image-2.6-sunburst` + `max` 画质，两级自动兜底，零明文 Key 进仓）。
-- **可选免费大模型慢脑 Key**：如需在生产/联调开启拟人 PVE 慢脑，可按 `server-battle/config/free_llm_providers.json` 配置对应免费供应商环境变量（不配则自动 0ms 回退本地快脑）。
+- **正在推进的核心里程碑**：
+  - [ ] **`SpriteAtlas V2` 图集 Icon 模式 + 一端三风格架构**：升级 `LingfuUiSpriteAtlasPrebuild.cs`（按风格独立输出 `Atlas_UI_Common_<theme>.spriteatlasv2` 与 `Atlas_Icons_<theme>.spriteatlasv2`，`padding=4`、禁旋转/紧排、排除 `1680x944` 大底壳），新增 `LingfuThemeResolver.cs`（`IThemeAssetResolver` + `ThemeManifest`）与 `-GameTheme dao_q|coc_cartoon|native|all` 打包期物理裁剪；
+  - [ ] **`coc_cartoon` 与 `native`（青瓷星澜仙侠风）两套完整预览图与 1:1 切图实装**：用本地 Codex `gpt-image-2.6-sunburst (max)` 补齐核心界面/角色/棋盘预览图并接入运行时一键切风格与 Unity 实机截屏对照；
+  - [ ] **45 秒零说教互动新手引导 + 独创差异化玩法**：`LingfuInteractiveTutorial.cs` 非阻断首局气泡引导（随时可跳过）+ **五行联机/宠物合体绝招** + **结算 6 位同局挑衅码**。
+- **上线前需渠道/云端凭证操作**：
+  - **微信/抖音小游戏真机提审**：为非首包精灵切换 CDN/Addressables 延迟加载，将 `WebGL.data.unityweb` 移至 CDN 托管并填入各渠道正式 AppID/Secret 与支付验签密钥；
+  - **新电脑作图恢复**：原 OpenAI API Key 已停用，换新电脑只需执行一次 `codex login`，调用随仓 `./tools/Invoke-ImageApi.ps1 -ForceCodexFallback`（锁定 `gpt-image-2.6-sunburst` + `max` 画质）即可无缝生图；
+  - **可选免费大模型慢脑 Key**：按 `server-battle/config/free_llm_providers.json` 配置对应免费供应商环境变量（不配则 0ms 自动回退本地快脑）。
