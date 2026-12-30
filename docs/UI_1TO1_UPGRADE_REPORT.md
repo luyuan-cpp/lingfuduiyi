@@ -140,4 +140,36 @@
 - **45 秒互动引导（`LingfuInteractiveTutorial.cs`）**：零灰屏锁死，在首局实战棋盘上方弹出非阻断轻量气泡 + 呼吸高亮指引框，自然走完「① 点击灵符出牌 → ② 化劲守势破绽 → ③ 五行合体绝招爆发 → ④ 结束回合与六大变体」，全程右上角常驻「老玩家跳过引导」，完成后持久化 `PlayerPrefs` 永不重复打扰，大厅「初入云台」可随时重温。
 - **五行联机/金蟾合体绝招（`BtnWuxingCombo`）**：出牌/化劲或联机五行相生回合自动充能（单人局由免费招财金蟾协同），满能一键引爆全屏合体爆发演出、震屏、白闪与爆发伤害。
 - **结算 6 位同局挑衅码（`BtnResultCopyChallengeCode`）**：每局结算自动生成 6 位 `LF****` 挑衅码并支持一键复制到剪贴板，发好友/群聊在「休闲变体」输入框即可一键复刻同局配置对决；同时在「良心阁」接入 1 局免费外观试穿（`/api/v1/trials/start`）与 Steam 式 8.5 折缺口补齐包报价入口（硬锁 `combat_bonus == 0`）。
-- **16 张 Unity 7000 URP `1920x1080` 实机截屏终验全绿**：除 `dao_q` 9 屏（`01..09`）外，新增 `10..12_coc_*`、`13..15_native_*` 与 `16_tutorial_45s_1920x1080.png` 共 16 张原生截屏，全部目检通过。
+- **16 张 Unity 7000 URP `1920x1080` 横屏实机截屏终验全绿**：除 `dao_q` 9 屏（`01..09`）外，新增 `10..12_coc_*`、`13..15_native_*` 与 `16_tutorial_45s_1920x1080.png` 共 16 张原生横屏截屏，全部目检通过。
+
+---
+
+## 六、横/竖屏两套独立 UI（`1080×1920` / `960×1568`）、每 UI 独立锚点契约与 `-Orientation` 物理裁剪（2026-12-29）
+
+### 1. 7 套原生竖屏商业 UI 母图诚实来源表与同源 1:1 切图验收（遵循 `AGENTS.md §2.6`）
+
+- **实际生成通道**：`本地已登录 Codex 账号 · local_codex_cli`（`Logged in using ChatGPT`，`tools/Invoke-ImageApi.ps1 -ForceCodexFallback`，零外部 OpenAI API Key）。
+- **实际调用模型与画质**：按最高规格请求 `gpt-image-2.6-sunburst` / `max`（注：Codex 本地内置 `image_generation` 工具不回传底层模型/画质校验字段，已在各 `.generation.json` 如实标注 unverified）。
+- **输入参考图**：`references: []`（竖屏独立构图，严禁横屏硬缩充当竖屏；顶部预留 `y=0..96` 刘海与 `x=780..1088, y=0..140` 小游戏胶囊区，底部预留 `y=1848..1920` HomeBar 安全区）。
+
+| # | 风格 | 竖屏界面 | 规格与裁剪 | 切片/节点 | `staticMaxDiff` | 成图路径 | 回执路径 | `sha256`（前 12 位） |
+|---|---|---|---|---:|---:|---|---|---|
+| 1 | `dao_q` | 主厅 `hall` | `1088x1920` opaque -> `1080x1920` | 11 / 13 | **0** | `art/themes/dao_q/ui/portrait/hall/master_approved.png` | `art/themes/dao_q/ui/portrait/hall/master_approved.png.generation.json` | `aa0e256d762b` |
+| 2 | `dao_q` | 战斗 `battle_hud` | `1088x1920` opaque -> `1080x1920` | 7 / 16 | **0** | `art/themes/dao_q/ui/portrait/battle_hud/master_approved.png` | `art/themes/dao_q/ui/portrait/battle_hud/master_approved.png.generation.json` | `d71cb4e36e39` |
+| 3 | `dao_q` | 变体浮窗 `modes` | `960x1568` RGBA（四角 `alpha=0`） | 4 / 11 | **0** | `art/themes/dao_q/ui/portrait/modes/master_approved.png` | `art/themes/dao_q/ui/portrait/modes/master_approved.png.generation.json` | `057282c1efdc` |
+| 4 | `coc_cartoon` | 主厅 `hall` | `1088x1920` opaque -> `1080x1920` | 11 / 13 | **0** | `art/themes/coc_cartoon/ui/portrait/hall/master_approved.png` | `art/themes/coc_cartoon/ui/portrait/hall/master_approved.png.generation.json` | `b4b056e6a77f` |
+| 5 | `coc_cartoon` | 战斗 `battle_hud` | `1088x1920` opaque -> `1080x1920` | 7 / 16 | **0** | `art/themes/coc_cartoon/ui/portrait/battle_hud/master_approved.png` | `art/themes/coc_cartoon/ui/portrait/battle_hud/master_approved.png.generation.json` | `25da11ed633a` |
+| 6 | `native` | 主厅 `hall` | `1088x1920` opaque -> `1080x1920` | 11 / 13 | **0** | `art/themes/native/ui/portrait/hall/master_approved.png` | `art/themes/native/ui/portrait/hall/master_approved.png.generation.json` | `5bfd35d40d2d` |
+| 7 | `native` | 战斗 `battle_hud` | `1088x1920` opaque -> `1080x1920` | 7 / 16 | **0** | `art/themes/native/ui/portrait/battle_hud/master_approved.png` | `art/themes/native/ui/portrait/battle_hud/master_approved.png.generation.json` | `967d3f6ab70c` |
+
+### 2. 每 UI 独立锚点契约 + 双画布切换 + `-Orientation` 物理裁剪 + 23 屏 Unity 实机复核
+
+- **Per-UI Explicit Anchor Contract**：全部 22 套布局文件（15 横屏 + 7 竖屏，同步双写 `layout.landscape.json` / `layout.portrait.json`）均包含根节点与逐控件显式 `anchorPreset`、`anchorMin`、`anchorMax`、`pivot`、`safeAreaBound`；`LingfuUi1to1Kit.PlaceWithExplicitAnchor` 在原生 `1920×1080` / `1080×1920` 上保持 0 像素偏差，并在宽屏/全面屏/折叠屏按各自锚点贴边防裁切。
+- **双朝向画布与共享 `SpriteAtlas V2`**：`LingfuOrientationController.cs` 负责在专用 `MainCanvas` (`1920×1080`, `matchWidthOrHeight=1f`) 与 `PortraitCanvas` (`1080×1920`, `matchWidthOrHeight=0f`) 间自动/手动切换；竖屏切片直接合入同风格 `Atlas_UI_Common_<theme>.spriteatlasv2`（6 图集共打包 **724 枚精灵**，零重复图标占包体）。
+- **`-Orientation` 物理裁剪实测**：
+  - `--theme dao_q --orientation portrait`：`1949` 文件、`remote-theme-dao_q-portrait`（31 文件 / 8.64 MiB）、`core-boot = 2.568 MiB (< 4 MiB)`；
+  - `--theme dao_q --orientation landscape`：`1918` 文件（物理移除 31 个竖屏文件）、`core-boot = 2.568 MiB (< 4 MiB)`；
+  - `--theme all --orientation both`：`2063` 文件（18 组 CDN 分包）、`core-boot = 2.568 MiB (< 4 MiB)`。
+- **Unity `7000.0.0a23` URP 最终 `SelfCheck`（`ok: true`）与 23 屏实机抓图目检通过**：
+  - `total_sprites_bound: 1050`、`themes_available_count: 3`、`sprite_atlas_v2_packer_mode: "SpriteAtlasV2"`、`sprite_atlas_v2_count: 6`、`sprite_atlas_v2_packed_sprites: 724`、`master1to1_screens_verified: 9`、`portrait_screens_verified: 7`、`canvas_scale_1to1_locked: true`、`portrait_canvas_1to1_locked: true`、`per_ui_explicit_anchors_verified: true`、`nine_slice_verified: 111/111`、`cdn_boot_bytes: 2692582 (< 4 MiB)`；
+  - 新增 7 张原生 `1080×1920` 竖屏 Unity URP 截屏（`client/IntegrationReports/fidelity/17_portrait_dao_hall_1080x1920.png` .. `23_portrait_native_battle_1080x1920.png`），连同横屏 `01..16` 共 23 屏全部逐张目检通过。

@@ -61,8 +61,10 @@ def pack_group(rel: str) -> str:
     if rel in BOOT_ALLOW_PATHS:
         return "core-boot"
     if rel.startswith("themes/"):
-        parts = rel.split("/", 2)
+        parts = rel.split("/", 4)
         tname = parts[1] if len(parts) >= 2 else "extra"
+        if "/ui/portrait/" in rel:
+            return f"remote-theme-{tname}-portrait"
         return f"remote-theme-{tname}"
     if rel.startswith("ui/master1to1/"):
         return "remote-ui-master1to1"
@@ -91,8 +93,9 @@ def pack_group(rel: str) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build < 4 MiB minigame boot bundle + per-theme CDN manifest")
+    parser = argparse.ArgumentParser(description="Build < 4 MiB minigame boot bundle + per-theme/orientation CDN manifest")
     parser.add_argument("--theme", choices=["all", "dao_q", "coc_cartoon", "native"], default="all")
+    parser.add_argument("--orientation", choices=["both", "landscape", "portrait"], default="both")
     args = parser.parse_args()
 
     if not CLIENT_ART_DIR.exists():
@@ -106,9 +109,13 @@ def main() -> None:
         if not p.is_file() or p.name == "art_sync_manifest.json" or p.suffix == ".meta":
             continue
         rel = p.relative_to(CLIENT_ART_DIR).as_posix()
-        if rel.startswith("themes/") and args.theme != "all":
+        if rel.startswith("themes/"):
             parts = rel.split("/", 2)
-            if len(parts) >= 2 and parts[1] != args.theme:
+            if args.theme != "all" and len(parts) >= 2 and parts[1] != args.theme:
+                continue
+            if args.orientation == "landscape" and "/ui/portrait/" in rel:
+                continue
+            if args.orientation == "portrait" and "/ui/" in rel and "/ui/portrait/" not in rel:
                 continue
         groups.setdefault(pack_group(rel), []).append(p)
 
@@ -146,8 +153,9 @@ def main() -> None:
         )
 
     manifest = {
-        "schema": "lingfuduiyi.cdn-manifest.v2",
+        "schema": "lingfuduiyi.cdn-manifest.v3",
         "build_theme": args.theme,
+        "build_orientation": args.orientation,
         "boot_bytes": boot_bytes,
         "boot_limit_bytes": MAX_BOOT_PACKAGE_BYTES,
         "bundles": bundles,
@@ -155,7 +163,7 @@ def main() -> None:
     (STREAMING_DIR / "cdn_manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    print(f"CDN_OK theme={args.theme} boot={boot_bytes / 1048576:.3f}MiB (<4MiB) bundles={len(bundles)}")
+    print(f"CDN_OK theme={args.theme} orientation={args.orientation} boot={boot_bytes / 1048576:.3f}MiB (<4MiB) bundles={len(bundles)}")
     for b in bundles:
         print(f"  - {b['name']:24s} {b['file_count']:4d} files  {b['bytes'] / 1048576:6.2f} MiB")
 

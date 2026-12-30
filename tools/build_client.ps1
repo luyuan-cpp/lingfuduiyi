@@ -8,6 +8,8 @@ param(
     [string]$Target = "Windows64",
     [ValidateSet("all", "dao_q", "coc_cartoon", "native")]
     [string]$GameTheme = "all",
+    [ValidateSet("both", "landscape", "portrait")]
+    [string]$Orientation = "both",
     [string]$UnityPath = $env:UNITY_EDITOR_PATH,
     [switch]$SkipArtSync
 )
@@ -28,14 +30,14 @@ if (-not (Test-Path $UnityPath)) {
 if (-not $SkipArtSync) {
     $pyCmd = Get-Command python -ErrorAction SilentlyContinue
     if ($pyCmd) {
-        & $pyCmd.Source (Join-Path $RepoRoot "tools\sync_art_to_unity.py") --theme $GameTheme
+        & $pyCmd.Source (Join-Path $RepoRoot "tools\sync_art_to_unity.py") --theme $GameTheme --orientation $Orientation
         if ($LASTEXITCODE -ne 0) { throw "sync_art_to_unity.py failed" }
-        & $pyCmd.Source (Join-Path $RepoRoot "tools\build_cdn_bundles.py") --theme $GameTheme
+        & $pyCmd.Source (Join-Path $RepoRoot "tools\build_cdn_bundles.py") --theme $GameTheme --orientation $Orientation
         if ($LASTEXITCODE -ne 0) { throw "build_cdn_bundles.py failed" }
     } elseif (Get-Command uv -ErrorAction SilentlyContinue) {
-        uv run --python 3.12 (Join-Path $RepoRoot "tools\sync_art_to_unity.py") --theme $GameTheme
+        uv run --python 3.12 (Join-Path $RepoRoot "tools\sync_art_to_unity.py") --theme $GameTheme --orientation $Orientation
         if ($LASTEXITCODE -ne 0) { throw "sync_art_to_unity.py failed" }
-        uv run --python 3.12 (Join-Path $RepoRoot "tools\build_cdn_bundles.py") --theme $GameTheme
+        uv run --python 3.12 (Join-Path $RepoRoot "tools\build_cdn_bundles.py") --theme $GameTheme --orientation $Orientation
         if ($LASTEXITCODE -ne 0) { throw "build_cdn_bundles.py failed" }
     }
 }
@@ -49,7 +51,7 @@ $methodMap = @{
     "iOS"             = "Lingfu.Editor.LingfuBuildPipeline.BuildIOSFromCli"
 }
 
-$logFile = Join-Path $ReportDir ("unity_build_" + $Target.ToLowerInvariant() + "_" + $GameTheme + ".log")
+$logFile = Join-Path $ReportDir ("unity_build_" + $Target.ToLowerInvariant() + "_" + $GameTheme + "_" + $Orientation + ".log")
 $argList = @("-batchmode")
 if ($Target -ne "CaptureFidelity") { $argList += "-nographics" }
 $argList += @(
@@ -57,10 +59,11 @@ $argList += @(
     "-projectPath", "`"$ClientDir`"",
     "-executeMethod", $methodMap[$Target],
     "-gameTheme", $GameTheme,
+    "-orientation", $Orientation,
     "-logFile", "`"$logFile`""
 )
 
-Write-Host "[build_client] Running Unity $Target (theme=$GameTheme, method=$($methodMap[$Target]))..."
+Write-Host "[build_client] Running Unity $Target (theme=$GameTheme, orientation=$Orientation, method=$($methodMap[$Target]))..."
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = $UnityPath
 $psi.Arguments = ($argList -join " ")

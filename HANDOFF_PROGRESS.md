@@ -17,6 +17,12 @@
 
 ## 2. 已完成并实机/实测验证的里程碑
 
+- [x] **无图先重做定稿 + 横/竖屏两套独立 UI + 每 UI 独立锚点契约 + `-Orientation` 物理裁剪（2026-12-29 终验全绿）**：
+  - 全量产出三风格共 **7 套原生竖屏商业 UI 母图**（`dao_q` 含 `hall`/`battle_hud`/`modes`，`coc_cartoon` 与 `native` 含 `hall`/`battle_hud`；全屏 `1088×1920 -> 1080×1920`、透明浮窗 `960×1568` 四角 `alpha == 0`；均经本地已登录 Codex `gpt-image-2.6-sunburst`/`max` 生成并落盘 `.generation.json` 回执），7/7 同源拆件 `staticMaxDiff == 0` 并逐张目检通过；
+  - 升级 `tools/slice_ui_master_1to1.py` 为全量 22 套布局（15 横屏 + 7 竖屏）输出**每 UI 独立锚点契约**（`orientation`、`rootAnchorPreset/Min/Max/Pivot`、`safeAreaZone` 与逐节点 `anchorPreset`/`anchorMin`/`anchorMax`/`pivot`/`safeAreaBound`）并双写 `layout.<orientation>.json`；客户端由 `LingfuUi1to1Kit.PlaceWithExplicitAnchor` 精确整像素落位并自适应 16:9/16:10/21:9/9:16/9:19.5/折叠屏；
+  - 新增 `LingfuOrientationController.cs` 与专用 `PortraitCanvas`（`1080×1920`，`matchWidthOrHeight=0f`，`scale=1.000`），竖屏切片复用到同一风格 `Atlas_UI_Common_<theme>.spriteatlasv2`（零图标重复占包体，6 图集共打包 **724 枚精灵**，`EditorSettings.spritePackerMode == SpriteAtlasV2`）；
+  - 升级 `tools/sync_art_to_unity.py`、`tools/build_cdn_bundles.py`、`tools/build_client.ps1` 与 `LingfuBuildPipeline.cs` 支持 `-Orientation landscape|portrait|both`（宏 `GAME_ORIENTATION_*`），实测单朝向物理裁剪与全量构建 `core-boot.zip = 2.568 MiB (< 4 MiB)`；
+  - 实跑 Unity `7000.0.0a23` + URP `17.7.0` 严格 `SelfCheck`（`ok: true`、`total_sprites_bound: 1050`、`themes_available_count: 3`、`master1to1_screens_verified: 9`、`portrait_screens_verified: 7`、`portrait_canvas_1to1_locked: true`、`per_ui_explicit_anchors_verified: true`、`nine_slice_verified: 111/111`）并实拍 **23 张原生 URP 截屏**（`01..16` 1920×1080 横屏 + `17..23` 1080×1920 竖屏）全数目检过关。
 - [x] **一端三风格（`dao_q` / `coc_cartoon` / `native`）+ Unity `SpriteAtlas V2` 图集 Icon 模式 + `-GameTheme` 构建期物理裁剪**：
   - 全量补齐第二套 `coc_cartoon`（欧美明亮卡通奇幻，100% 原创无侵权）与第三套 `native`（青瓷星澜轻奢仙侠风，与暖金新春风强烈反差）各 5 份商业级预览母图（`hall`/`battle_hud`/`modes` + 透明角色 + 三层明度分离棋盘，均经本地已登录 Codex `gpt-image-2.6-sunburst`/`max` 生成并落盘 `.generation.json` 回执），6 套新增 UI 全部完成同源 1:1 切图（`staticMaxDiff == 0`）；
   - 升级 `LingfuUiSpriteAtlasPrebuild.cs`（`EditorSettings.spritePackerMode` 回读验证为 `SpriteAtlasV2`，按风格产出 `Atlas_UI_Common_<theme>` 与 `Atlas_Icons_<theme>` 共 6 张图集、**666 枚精灵打包**，硬锁 `padding=4`、禁旋转/紧排、排除 `shell_empty.png`）与 `LingfuThemeResolver.cs`（`IThemeAssetResolver` 优先走 `SpriteAtlas.GetSprite` 并按 `Resources/ThemeLayouts/<theme>_<screen>.json` 实时 1:1 坐标对齐）；
@@ -76,9 +82,10 @@ go -C server-platform/go/lf_lobby test -count=1 ./...
 python ./tools/e2e_fullstack_test.py
 python ./tools/balance_monte_carlo.py
 
-# 5) 启动本地联调双服（:19400 战斗服 + :19380 平台服），或用 Unity 7000 批处理自检/出包
+# 5) 启动本地联调双服（:19400 战斗服 + :19380 平台服），或用 Unity 7000 批处理自检/按风格与朝向出包
 pwsh ./tools/dev_stack.ps1
-pwsh -NoProfile -File tools/build_client.ps1 -Target SelfCheck -UnityPath "$env:UNITY_EDITOR_PATH"
+pwsh -NoProfile -File tools/build_client.ps1 -Target SelfCheck -GameTheme all -Orientation both -UnityPath "$env:UNITY_EDITOR_PATH"
+pwsh -NoProfile -File tools/build_client.ps1 -Target CaptureFidelity -GameTheme all -Orientation both -UnityPath "$env:UNITY_EDITOR_PATH"
 
 # 6) 生产 Linux 一键 Docker 启动（强制强密钥 + 持久化卷 + 多源免费大模型热换）
 LF_SHARED_SECRET="<32位以上随机密钥>" LF_PUBLIC_WS_URL="wss://your-domain" docker compose -f deploy/docker-compose.yml up -d --build

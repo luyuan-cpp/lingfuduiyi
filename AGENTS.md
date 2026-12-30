@@ -24,13 +24,15 @@
      - **③ 零门槛 3 分钟极速立誓 + 结算 6 位「同局挑衅码」**：每局结算自动生成 6 位同配置/同种子挑衅码，发群/发评论区一键复刻对决。
 2. **45 秒零说教非阻断互动新手引导**：
    - 严禁灰屏锁死与大段弹窗说教；首局实战中通过**非阻断浮层气泡 + 目标高亮箭头** 45 秒内自然走完 4 步（① 点击灵符出牌 → ② 化劲守势触发破绽 → ③ 英雄技能/五行合体爆发 → ④ 结束回合与休闲变体入口），全程右上角常驻 **「老玩家跳过引导」**，完成后持久化 `PlayerPrefs`/云存档永不重复打扰，并支持设置按钮随时重温。
-3. **一端三风格架构（UI + 角色 + 地图三版本可切换 + 构建标志物理裁剪）**：
-   - **玩法、数值、碰撞/棋盘规则与联机协议 100% 共用**，三套独立视觉风格归档于 `art/themes/` 并支持运行时 `IThemeAssetResolver` 逻辑键切肤与打包期 `-GameTheme dao_q|coc_cartoon|native|all` 物理裁剪（单风格小游戏首包严格 ≤ 4 MiB）：
+3. **一端三风格架构（UI + 角色 + 地图三版本可切换 + 横/竖屏两套独立 UI + 每 UI 独立锚点契约 + 构建标志物理裁剪）**：
+   - **玩法、数值、碰撞/棋盘规则与联机协议 100% 共用**，三套独立视觉风格归档于 `art/themes/<dao_q|coc_cartoon|native>/{ui/landscape, ui/portrait, characters, boards}/` 并支持运行时 `IThemeAssetResolver` 逻辑键切肤、横/竖屏双画布切换与打包期 `-GameTheme dao_q|coc_cartoon|native|all` + `-Orientation landscape|portrait|both` 物理裁剪（单风格/单朝向小游戏首包严格 ≤ 4 MiB）：
      - **`dao_q`**：道家 Q 版新春国风（朱砂/鎏金/青玉/宣纸/飞檐灯笼）；
      - **`coc_cartoon`**：欧美明亮卡通奇幻风（高饱和日景、粗轮廓 Q 比例、暖木石砖草地与立体圆角按钮，100% 原创无侵权）；
      - **`native`**：青瓷星澜轻奢仙侠风（冰裂青瓷/琉璃月白/星砂鎏金/悬空星坛，与 `dao_q` 暖金节庆风形成鲜明视觉反差）。
+   - **无原画/无预览图必须先重做定稿再往下做（硬前置门禁）**：凡原本没有角色/场景原画或没有完整 UI 预览图（或画质平淡/走样）的模块，严禁无图盲拼，必须先用本地已登录 Codex（`gpt-image-2.6-sunburst` + `max`）补齐/重做完整原画与 **横屏版 (`1920×1080` / 浮窗 `1680×944`) + 竖屏版 (`1080×1920` / 浮窗 `960×1568`) 两套独立 UI 预览母图**并目检定稿，后续全部切图、骨骼、图集与装配一律严格沿该定稿基准推进。
+   - **横/竖屏 UI 严格分开制作 + 每 UI 独立锚点契约（Per-UI Anchor Contract）**：严禁横屏硬缩充当竖屏；两套布局各自输出 `layout.landscape.json` / `layout.portrait.json` 与独立 `CanvasScaler`（`scale=1.000`），并共用同一风格的 `SpriteAtlas V2` 图标图集（零重复占包体）；每个 UI 根节点与子控件必须各自显式声明 `anchorMin`、`anchorMax`、`pivot` 与 `safeAreaZone`（全屏遮罩 `StretchFull (0,0)-(1,1)`、顶栏 `TopCenter`/`TopStretch` 避让刘海与小游戏胶囊、角落控件 `TopLeft`/`TopRight`、底栏/手牌槽 `BottomCenter`/`BottomStretch` 避让 HomeBar、浮窗 `MiddleCenter` 内部按相对左上 `(0,1)` 整像素落位），确保 16:9 / 16:10 / 21:9 与 9:16 / 9:19.5 / 折叠屏均不偏位、不裁边、不重叠。
    - **2D/2.5D 角色与 3D 策略**：2D/2.5D 角色优先 2D 骨骼动画（Spine 2D / Unity 2D Animation `SpriteSkin` 分部件换装）与精确脚底锚点图集；若未来扩展 3D 模型优先检测本机 Tripo，能换材质贴图复用原骨骼动画的直接换贴图，结构/UV 不兼容则保持原样不强行硬换。
-   - **先出预览图验收再拆件入图集**：每套风格须先用本地已登录 Codex（`gpt-image-2.6-sunburst` + `max`）出齐 UI、角色、地图预览母图并目视核验，再按 `xuanming-ui-1to1-fidelity` 同源拆件（`staticMaxDiff == 0`）并合入独立 **Unity `SpriteAtlas V2` 图集 Icon 模式**（`Padding >= 4px`、`Allow Rotation = Off`、`Tight Packing = Off`、关 Mipmap、运行时统一经 `SpriteAtlas.GetSprite(key)` 读取，大底壳与高频小图标图集分层不挤爆 2048）。
+   - **同源拆件 + Unity `SpriteAtlas V2` 图集 Icon 模式**：按 `xuanming-ui-1to1-fidelity` 同源拆件（`staticMaxDiff == 0`）并合入独立 **Unity `SpriteAtlas V2` 图集 Icon 模式**（`Padding >= 4px`、`Allow Rotation = Off`、`Tight Packing = Off`、关 Mipmap、运行时统一经 `SpriteAtlas.GetSprite(key)` 读取，大底壳与高频小图标图集分层不挤爆 2048）。
 
 ## 2. 本项目 5 维度优化优先调用的 GameDev Skills
 
@@ -50,7 +52,7 @@
 
 | 品质板块 | 强制绑定 Skills | 核心落地动作（告别程序美术与拍脑袋调表） | 必交过关证据 |
 |---|---|---|---|
-| **① UI 品质** | `xuanming-ui-1to1-fidelity`、`manage-sprite-atlas`、`game-ui-workflow`、`game-ui-ux`、`optimize-text-mesh-pro` | 停掉“代码硬拼面板”：按 `1920×1080` / `1680×944` 用本地 Codex `gpt-image-2.6-sunburst (max)` 定稿全套商业母图 → 同源拆件（`staticMaxDiff == 0`）、`layout.json`、9-slice、**分风格 `SpriteAtlas V2` 图集 Icon 模式**（`Padding >= 4`、`Rotation/Tight = Off`、`SpriteAtlas.GetSprite`）→ 客户端 `scale=1.000` 1:1 落地 | 实机 1920×1080 离屏截屏与基准母图并排对照 + `SpriteAtlas V2` 核验 + 安全区/胶囊避让全绿 |
+| **① UI 品质** | `xuanming-ui-1to1-fidelity`、`manage-sprite-atlas`、`game-ui-workflow`、`game-ui-ux`、`optimize-text-mesh-pro` | 停掉“代码硬拼面板”：无原画/预览图先用本地 Codex `gpt-image-2.6-sunburst (max)` 重做定稿横屏 (`1920×1080`/`1680×944`) 与竖屏 (`1080×1920`/`960×1568`) 两套独立商业母图 → 同源拆件（`staticMaxDiff == 0`）、含每 UI 独立锚点的 `layout.landscape.json`/`layout.portrait.json`、9-slice、**分风格 `SpriteAtlas V2` 图集 Icon 模式** → 客户端 `scale=1.000` 1:1 落地 | 实机横屏 1920×1080 与竖屏 1080×1920 双朝向离屏截屏与基准母图并排对照 + 每 UI 锚点/`SpriteAtlas V2` 核验 + 安全区/胶囊避让全绿 |
 | **② 场景品质** | `dream-loop`、`craft-game-floors`、`shader-programming`、`camera-systems` | 截取现有实机画面生成同构图成品目标图（`.dream-loop/target.png`）→ 强制**三层明度/饱和度分离**（地面远景低饱和，角色/弹幕高对比+脚底投影+边缘光）→ 补环境粒子/水波 Shader + 指数平滑相机 + 色彩分级/暗角 | 优化前后实机截屏对比 + `visual-scorecard` 逐项评分记录 |
 | **③ 角色动作与手感** | `spine-animation-ai`/`sprite-gen`、`unity-animation`、`game-feel`、`create-vfx-effects`/`pixelfx`、`audio-design`、`route-audio-to-mixer-groups` | 动作补齐 **4 段节奏**（前摇 → 挤压拉伸爆发帧 → 30–60ms 命中定帧 → 收招缓冲）+ **受击三连击**（0.08s 白闪 Shader + 击退 + 命中粒子 + `trauma^2` 微震 + 弹跳跳字）+ **音效绑定**（3–5% 随机音高、`AudioMixer` 分贝总线与爆发 Ducking） | 关键动作/受击反馈实测分帧截屏或录屏 + `AudioMixer` 总线核验 |
 | **④ 策划与数值品质** | `gamedev-balance-check` + 品类 Skill（`roguelike`/`card-game`/`tower-defense`/`rpg`）+ `level-design` | 先定硬体验指标（TTK、单局时长、1/3/5 分钟爽点节奏、主流流派胜率差 ≤ 8%）→ **强制写 Python 蒙特卡洛仿真跑 5,000–10,000 局**抓出退化策略与刮痧/暴毙断点 → 严守反「像上班」与零 P2W 红线 | 可复现 Python 仿真脚本 + 通关率/流派/经济曲线报告落盘 `docs/` |

@@ -39,14 +39,17 @@ python ./tools/e2e_fullstack_test.py
 python ./tools/balance_monte_carlo.py
 ```
 
-## 一端三风格架构 & `SpriteAtlas V2` 图集 Icon 模式 + 1:1 商业 UI
+## 一端三风格 + 横竖屏两套独立 UI（每 UI 独立锚点）& `SpriteAtlas V2` 图集 Icon 模式
 
-- **1 个客户端 = 3 套视觉风格（玩法/数值/协议 100% 共用，不同风格同房无缝联机）**：
-  - **`dao_q`**：道家 Q 版新春国风（已落地全部 9 屏 1:1 商业 UI + 1,938 全量终版资产）；
-  - **`coc_cartoon`**：欧美明亮卡通奇幻风（100% 原创厚涂高饱和 Q 比例 UI + 角色 + 棋盘）；
-  - **`native`**：青瓷星澜轻奢仙侠风（冰裂青瓷/琉璃月白/星砂鎏金，与 `dao_q` 形成鲜明反差）。
-- **构建标志按风格物理裁剪（守护小游戏首包 ≤ 4 MiB）**：支持 `-GameTheme dao_q|coc_cartoon|native|all`（对应宏 `GAME_THEME_DAO_Q` / `GAME_THEME_COC_CARTOON` / `GAME_THEME_NATIVE` / `GAME_THEME_ALL`），单风格打包时其余 2 套资源物理不进包。
-- **`xuanming-ui-1to1-fidelity` + `SpriteAtlas V2` 图集 Icon 模式**：全部 UI 图标、按钮、页签与九宫格切片按风格合批进 `Atlas_UI_Common_<theme>.spriteatlasv2` 与 `Atlas_Icons_<theme>.spriteatlasv2`（`Padding >= 4px`、`Allow Rotation = Off`、`Tight Packing = Off`、关 Mipmap、运行时统一经 `SpriteAtlas.GetSprite(key)` 读取）；9 屏全套 `1920x1080` / `1680x944` `scale=1.000` 实机截屏 `staticMaxDiff == 0`。
+- **1 个客户端 = 3 套视觉风格 × 横/竖屏两套独立版式（玩法/数值/协议 100% 共用，不同风格同房无缝联机）**：
+  - **`dao_q`**：道家 Q 版新春国风（横屏全 9 屏 + 竖屏 `hall`/`battle_hud`/`modes` + 1,938 全量终版资产）；
+  - **`coc_cartoon`**：欧美明亮卡通奇幻风（100% 原创厚涂高饱和 Q 比例横/竖屏 UI + 角色 + 棋盘）；
+  - **`native`**：青瓷星澜轻奢仙侠风（冰裂青瓷/琉璃月白/星砂鎏金横/竖屏 UI + 角色 + 棋盘，与 `dao_q` 形成鲜明反差）。
+- **无图先重做定稿 + 横竖屏分开制作 + 每 UI 显式锚点契约**：
+  - 严禁横屏硬缩充当竖屏！横屏独立 `1920×1080`（浮窗 `1680×944`，`layout.landscape.json`）、竖屏独立 `1080×1920`（浮窗 `960×1568`，`layout.portrait.json`），两套独立 `CanvasScaler`（`scale=1.000`）共用同一风格的 `SpriteAtlas V2` 图标图集（图标零重复占包体）；
+  - 每个 UI 面板与控件均显式声明 `anchorMin`/`anchorMax`/`pivot`/`safeAreaZone`（全屏遮罩 `StretchFull`、顶栏 `TopCenter`/`TopStretch` 避让刘海与小游戏胶囊、角落按钮 `TopLeft`/`TopRight`、底栏/手牌槽 `BottomCenter` 避让 HomeBar、浮窗 `MiddleCenter` 内部相对左上 `(0,1)` 整像素落位），适配 16:9 / 16:10 / 21:9 与 9:16 / 9:19.5 / 折叠屏。
+- **构建标志按风格与朝向物理裁剪（守护小游戏首包 ≤ 4 MiB）**：支持 `-GameTheme dao_q|coc_cartoon|native|all` 与 `-Orientation landscape|portrait|both`（对应宏 `GAME_THEME_*` / `GAME_ORIENTATION_*`），单风格/单朝向打包时其余资源物理不进包。
+- **`xuanming-ui-1to1-fidelity` + `SpriteAtlas V2` 图集 Icon 模式**：全部 UI 图标、按钮、页签与九宫格切片按风格合批进 `Atlas_UI_Common_<theme>.spriteatlasv2` 与 `Atlas_Icons_<theme>.spriteatlasv2`（`Padding >= 4px`、`Allow Rotation = Off`、`Tight Packing = Off`、关 Mipmap、运行时统一经 `SpriteAtlas.GetSprite(key)` 读取）；全套横/竖屏实机截屏 `staticMaxDiff == 0`。
 
 ## 「凭什么玩我们」三大独创特色与 45 秒零说教互动引导
 
@@ -59,9 +62,10 @@ python ./tools/balance_monte_carlo.py
 
 1. 用 **Unity 7000（7000.0.0a22 / 7000.0.0a23 + URP 17.7.0）** 打开 `client/` 目录，或配置 `$env:UNITY_EDITOR_PATH` 使用批处理脚本一键执行：
    ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target SelfCheck -GameTheme dao_q
-   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target WebGL -GameTheme dao_q
-   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target Windows64 -GameTheme coc_cartoon
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target SelfCheck -GameTheme all -Orientation both
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target CaptureFidelity -GameTheme all -Orientation both
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target WebGL -GameTheme dao_q -Orientation portrait
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target Windows64 -GameTheme coc_cartoon -Orientation landscape
    ```
 2. `Assets/Editor/LingfuArtAssetPostprocessor.cs` 自动应用全部 79 项九宫格边距与平台压缩策略，`LingfuUiSpriteAtlasPrebuild.cs` 自动烘焙分风格 `SpriteAtlas V2`。
 3. 菜单 **`灵符对弈 / 1. 扫描 Assets/Art 并生成 1:1 商业 UI 主场景与自检`** 生成 `Assets/Resources/LingfuArtRegistry.asset`、`Assets/Scenes/LingfuMain.unity` 与 `IntegrationReports/unity_batch_verification.json`；菜单 **`2. 1:1 离屏视觉还原截屏校验 (1920x1080)`** 导出全 9 屏真机 1920×1080 截屏。

@@ -198,10 +198,10 @@ def clear_text_interior_eroded(
             # Warm sunlit golden-oak / amber cartoon button background (distinct from dark brown ink text r < 95)
             return r >= 165 and g >= 95 and b <= 115 and r > g + 20 and g > b + 30
         if fill_kind == "indigo":
-            # Deep starlight-indigo porcelain plaque background (distinct from pale silver-white text)
-            return b >= r + 16 and b >= 65 and b <= 195 and r <= 125 and g <= 155
-        # Ivory/parchment/porcelain button background: light neutral, clearly distinct from dark ink text (r < 95)
-        return r >= 170 and g >= 155 and b >= 115 and max(r, g, b) - min(r, g, b) <= 95
+            # Deep starlight-indigo or bright cobalt-blue plaque background (distinct from pale silver-white/gold text)
+            return b >= r + 16 and 45 <= b <= 255 and r <= 125 and g <= 195
+        # Ivory/parchment/celadon-porcelain button background: light pastel, distinct from dark ink text (r < 95)
+        return r >= 145 and g >= 155 and b >= 115 and max(r, g, b) - min(r, g, b) <= 95
 
     bg_mask = [[False] * w for _ in range(h)]
     for y in range(h):
@@ -523,8 +523,44 @@ def infill_shell_rect_bilinear(
                 px[x, y] = (fr, fg, fb, 255)
 
 
+def infer_node_anchor(nd: dict[str, Any], mw: int, mh: int, is_fullscreen: bool) -> dict[str, Any]:
+    """Derive explicit per-UI anchor contract (anchorPreset, anchorMin, anchorMax, pivot, safeAreaBound)."""
+    preset_map = {
+        "TopLeft": ([0.0, 1.0], [0.0, 1.0], [0.0, 1.0]),
+        "TopCenter": ([0.5, 1.0], [0.5, 1.0], [0.5, 1.0]),
+        "TopRight": ([1.0, 1.0], [1.0, 1.0], [1.0, 1.0]),
+        "MiddleLeft": ([0.0, 0.5], [0.0, 0.5], [0.0, 0.5]),
+        "MiddleCenter": ([0.5, 0.5], [0.5, 0.5], [0.5, 0.5]),
+        "MiddleRight": ([1.0, 0.5], [1.0, 0.5], [1.0, 0.5]),
+        "BottomLeft": ([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]),
+        "BottomCenter": ([0.5, 0.0], [0.5, 0.0], [0.5, 0.0]),
+        "BottomRight": ([1.0, 0.0], [1.0, 0.0], [1.0, 0.0]),
+        "StretchFull": ([0.0, 0.0], [1.0, 1.0], [0.5, 0.5]),
+    }
+    explicit = nd.get("anchorPreset")
+    if not explicit:
+        if not is_fullscreen:
+            # Children inside fixed 1:1 MiddleCenter modal shells anchor to shell TopLeft (0,1)
+            explicit = "TopLeft"
+        else:
+            x, y, w, h = int(nd["rect"][0]), int(nd["rect"][1]), int(nd["rect"][2]), int(nd["rect"][3])
+            cx = (x + w * 0.5) / max(1, mw)
+            cy = (y + h * 0.5) / max(1, mh)
+            v_band = "Top" if cy < 0.24 else ("Bottom" if cy > 0.72 else "Middle")
+            h_band = "Left" if cx < 0.30 else ("Right" if cx > 0.70 else "Center")
+            explicit = f"{v_band}{h_band}"
+    amin, amax, piv = preset_map.get(explicit, preset_map["TopLeft"])
+    return {
+        "anchorPreset": explicit,
+        "anchorMin": nd.get("anchorMin", amin),
+        "anchorMax": nd.get("anchorMax", amax),
+        "pivot": nd.get("pivot", piv),
+        "safeAreaBound": bool(nd.get("safeAreaBound", is_fullscreen)),
+    }
+
+
 def extract_and_verify_screen(spec: dict[str, Any], master_root: Path = MASTER_ROOT) -> dict[str, Any]:
-    """Run Xuanming 1:1 triplet generation (shell_empty + slices + layout.json + qa_composite)."""
+    """Run Xuanming 1:1 triplet generation (shell_empty + slices + layout.<orient>.json + qa_composite)."""
     screen_id = spec["screenId"]
     sdir = master_root / screen_id
     master_path = sdir / "master_approved.png"
@@ -533,12 +569,20 @@ def extract_and_verify_screen(spec: dict[str, Any], master_root: Path = MASTER_R
 
     master = clean_alpha_inplace(Image.open(master_path))
     mw, mh = master.size
-    # If full-screen 1920x1088, crop 4px top & 4px bottom to exact 1920x1080 canonical canvas
+    # Landscape 1920x1088 -> 1920x1080 crop (top/bottom 4px); Portrait 1088x1920 -> 1080x1920 crop (left/right 4px)
     target_h = spec.get("targetHeight")
+    target_w = spec.get("targetWidth")
     if target_h and mh > target_h and (mh - target_h) % 2 == 0:
         crop_y = (mh - target_h) // 2
         master = master.crop((0, crop_y, mw, crop_y + target_h))
-        master_canonical = sdir / "master_1920x1080.png"
+        master_canonical = sdir / f"master_{mw}x{target_h}.png"
+        master.save(master_canonical)
+        master_path = master_canonical
+        mw, mh = master.size
+    if target_w and mw > target_w and (mw - target_w) % 2 == 0:
+        crop_x = (mw - target_w) // 2
+        master = master.crop((crop_x, 0, crop_x + target_w, mh))
+        master_canonical = sdir / f"master_{target_w}x{mh}.png"
         master.save(master_canonical)
         master_path = master_canonical
         mw, mh = master.size
@@ -686,9 +730,12 @@ def extract_and_verify_screen(spec: dict[str, Any], master_root: Path = MASTER_R
             "sliceBorder": sl.get("sliceBorder", [0, 0, 0, 0]),
         })
 
-    # 3. Emit single-source layout.json (Unity JsonUtility-compatible flat structure)
+    # 3. Emit single-source layout.json & layout.<orientation>.json with explicit Per-UI Anchor Contract
+    is_fs = bool(spec.get("isFullscreen", False))
+    orientation = spec.get("orientation") or ("portrait" if mh > mw else "landscape")
     nodes_out: list[dict[str, Any]] = []
     for nd in spec.get("nodes", []):
+        anc = infer_node_anchor(nd, mw, mh, is_fs)
         nodes_out.append({
             "id": nd["id"],
             "kind": nd["kind"],
@@ -703,13 +750,24 @@ def extract_and_verify_screen(spec: dict[str, Any], master_root: Path = MASTER_R
             "alignment": nd.get("alignment", "MiddleCenter"),
             "preserveAspect": bool(nd.get("preserveAspect", False)),
             "padLeft": int(nd.get("padLeft", 12)),
+            "anchorPreset": anc["anchorPreset"],
+            "anchorMin": anc["anchorMin"],
+            "anchorMax": anc["anchorMax"],
+            "pivot": anc["pivot"],
+            "safeAreaBound": anc["safeAreaBound"],
         })
 
     layout = {
         "screenId": screen_id,
+        "orientation": orientation,
         "masterWidth": mw,
         "masterHeight": mh,
-        "isFullscreen": bool(spec.get("isFullscreen", False)),
+        "isFullscreen": is_fs,
+        "rootAnchorPreset": "StretchFull" if is_fs else "MiddleCenter",
+        "rootAnchorMin": [0.0, 0.0] if is_fs else [0.5, 0.5],
+        "rootAnchorMax": [1.0, 1.0] if is_fs else [0.5, 0.5],
+        "rootPivot": [0.5, 0.5],
+        "safeAreaZone": "safe_inset" if is_fs else "modal_center",
         "masterFile": master_path.name,
         "masterSha256": sha256_file(master_path),
         "shellFile": "shell_empty.png",
@@ -718,8 +776,9 @@ def extract_and_verify_screen(spec: dict[str, Any], master_root: Path = MASTER_R
         "slices": slice_records,
         "nodes": nodes_out,
     }
-    layout_path = sdir / "layout.json"
-    layout_path.write_text(json.dumps(layout, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    layout_text = json.dumps(layout, ensure_ascii=False, indent=2) + "\n"
+    (sdir / "layout.json").write_text(layout_text, encoding="utf-8")
+    (sdir / f"layout.{orientation}.json").write_text(layout_text, encoding="utf-8")
 
     # 4. Algorithm 5: Offline True-Font QA Composite + Static Mask max_diff == 0 assertion
     qa = shell.copy()
@@ -803,11 +862,50 @@ def extract_and_verify_screen(spec: dict[str, Any], master_root: Path = MASTER_R
     return result
 
 
+def backfill_explicit_anchors() -> None:
+    """Upgrade existing layout.json files with explicit Per-UI Anchor Contracts & layout.<orientation>.json."""
+    targets = list((ROOT / "art" / "ui" / "master1to1").glob("*/layout.json"))
+    targets += list((ROOT / "art" / "themes").glob("*/ui/*/layout.json"))
+    targets += list((ROOT / "art" / "themes").glob("*/ui/*/*/layout.json"))
+    updated = 0
+    for lp in sorted(targets):
+        data = json.loads(lp.read_text(encoding="utf-8"))
+        mw = int(data.get("masterWidth", 1920))
+        mh = int(data.get("masterHeight", 1080))
+        is_fs = bool(data.get("isFullscreen", False))
+        orient = data.get("orientation") or ("portrait" if mh > mw else "landscape")
+        data["orientation"] = orient
+        data["rootAnchorPreset"] = "StretchFull" if is_fs else "MiddleCenter"
+        data["rootAnchorMin"] = [0.0, 0.0] if is_fs else [0.5, 0.5]
+        data["rootAnchorMax"] = [1.0, 1.0] if is_fs else [0.5, 0.5]
+        data["rootPivot"] = [0.5, 0.5]
+        data["safeAreaZone"] = "safe_inset" if is_fs else "modal_center"
+        for nd in data.get("nodes", []):
+            tmp = {"rect": [nd["x"], nd["y"], nd["w"], nd["h"]], "anchorPreset": nd.get("anchorPreset")}
+            anc = infer_node_anchor(tmp, mw, mh, is_fs)
+            nd["anchorPreset"] = anc["anchorPreset"]
+            nd["anchorMin"] = anc["anchorMin"]
+            nd["anchorMax"] = anc["anchorMax"]
+            nd["pivot"] = anc["pivot"]
+            nd["safeAreaBound"] = anc["safeAreaBound"]
+        txt = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+        lp.write_text(txt, encoding="utf-8")
+        (lp.parent / f"layout.{orient}.json").write_text(txt, encoding="utf-8")
+        updated += 1
+    print(f"ANCHOR_BACKFILL_OK updated={updated}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Xuanming 1:1 UI same-source slicer and QA verifier")
-    parser.add_argument("--spec", required=True, help="Path to JSON slicing specification file")
+    parser.add_argument("--spec", help="Path to JSON slicing specification file")
     parser.add_argument("--master-root", default=str(MASTER_ROOT), help="Root directory containing <screenId>/master_approved.png")
+    parser.add_argument("--backfill-anchors", action="store_true", help="Backfill explicit per-UI anchor contracts on all existing layout.json files")
     args = parser.parse_args()
+    if args.backfill_anchors:
+        backfill_explicit_anchors()
+        return
+    if not args.spec:
+        raise SystemExit("Either --spec or --backfill-anchors is required.")
     mroot = Path(args.master_root)
     specs = json.loads(Path(args.spec).read_text(encoding="utf-8"))
     if isinstance(specs, dict):

@@ -42,8 +42,8 @@ SYNC_SUBDIRS = [
     "themes",
 ]
 
-# Skip QA/master source bloat inside ui/master1to1 (keep only runtime shell_empty.png, slices/*.png, layout.json)
-MASTER1TO1_SKIP_NAMES = {"master_approved.png", "master_1920x1080.png", "qa_composite.png"}
+# Skip QA/master source bloat inside ui/master1to1 (keep only runtime shell_empty.png, slices/*.png, layout*.json)
+MASTER1TO1_SKIP_NAMES = {"master_approved.png", "master_1920x1080.png", "master_1080x1920.png", "qa_composite.png"}
 
 
 def sha256_file(path: Path) -> str:
@@ -107,17 +107,17 @@ def emit_nine_slice_borders() -> int:
                         "r": float(sb[2]),
                         "t": float(sb[3]),
                     })
-    # Also include 9-slice borders from multi-theme 1:1 master layout.json slices
+    # Also include 9-slice borders from multi-theme landscape & portrait 1:1 layout.json slices
     themes_root = ART_DIR / "themes"
     if themes_root.exists():
-        for lp in sorted(themes_root.glob("*/ui/*/layout.json")):
+        theme_layouts = list(themes_root.glob("*/ui/*/layout.json")) + list(themes_root.glob("*/ui/*/*/layout.json"))
+        for lp in sorted(theme_layouts):
             ldata = json.loads(lp.read_text(encoding="utf-8"))
-            theme_name = lp.parent.parent.parent.name
-            sid = ldata.get("screenId", lp.parent.name)
+            rel_dir = lp.parent.relative_to(ART_DIR).as_posix()
             for sl in ldata.get("slices", []):
                 sb = sl.get("sliceBorder") or []
                 if len(sb) == 4 and any(v > 0 for v in sb):
-                    key = f"themes/{theme_name}/ui/{sid}/slices/{Path(sl['file']).name}"
+                    key = f"{rel_dir}/slices/{Path(sl['file']).name}"
                     if key in seen:
                         continue
                     seen.add(key)
@@ -135,10 +135,12 @@ def emit_nine_slice_borders() -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Sync art submodule into client/Assets/Art with optional -GameTheme physical pruning")
+    parser = argparse.ArgumentParser(description="Sync art submodule into client/Assets/Art with -GameTheme & -Orientation physical pruning")
     parser.add_argument("--theme", choices=["all", *ALL_THEMES], default="all", help="Build theme (single-theme builds physically prune other themes)")
+    parser.add_argument("--orientation", choices=["both", "landscape", "portrait"], default="both", help="UI orientation (single-orientation builds physically prune unused orientation shells)")
     args = parser.parse_args()
     active_theme = args.theme
+    active_orientation = args.orientation
 
     if not ART_DIR.exists():
         raise SystemExit(f"Missing art submodule: {ART_DIR}")
@@ -163,9 +165,13 @@ def main() -> None:
             if sub in ("ui/master1to1", "themes") and (p.name in MASTER1TO1_SKIP_NAMES or p.name.endswith(".generation.json")):
                 continue
             rel = p.relative_to(ART_DIR).as_posix()
-            if sub == "themes" and active_theme != "all":
+            if sub == "themes":
                 parts = rel.split("/")
-                if len(parts) >= 2 and parts[1] != active_theme:
+                if active_theme != "all" and len(parts) >= 2 and parts[1] != active_theme:
+                    continue
+                if active_orientation == "landscape" and "/ui/portrait/" in rel:
+                    continue
+                if active_orientation == "portrait" and "/ui/" in rel and "/ui/portrait/" not in rel:
                     continue
             expected_rels.add(rel)
             changed, sz = copy_if_changed(p, CLIENT_ART_DIR / rel)
@@ -206,8 +212,9 @@ def main() -> None:
 
     ns_count = emit_nine_slice_borders()
     manifest = {
-        "schema": "lingfuduiyi.unity-art-sync.v2",
+        "schema": "lingfuduiyi.unity-art-sync.v3",
         "build_theme": active_theme,
+        "build_orientation": active_orientation,
         "total_files": len(synced),
         "copied_files": copied,
         "removed_stale_files": removed,
@@ -220,9 +227,10 @@ def main() -> None:
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     (STREAMING_DIR / "build_theme.json").write_text(
-        json.dumps({"build_theme": active_theme}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        json.dumps({"build_theme": active_theme, "build_orientation": active_orientation}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
     )
-    print(f"SYNC_OK theme={active_theme} files={len(synced)} copied={copied} removed={removed} size={manifest['total_mib']}MiB nine_slice={ns_count}")
+    print(f"SYNC_OK theme={active_theme} orientation={active_orientation} files={len(synced)} copied={copied} removed={removed} size={manifest['total_mib']}MiB nine_slice={ns_count}")
 
 
 if __name__ == "__main__":
