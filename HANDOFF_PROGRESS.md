@@ -17,6 +17,11 @@
 
 ## 2. 已完成并实机/实测验证的里程碑
 
+- [x] **配置驱动按优先版本出包 + 运行时按需从对应源拉取资源包并切换（2026-12-31 实测全绿）**：
+  - 新增统一配置 [`config/theme_delivery.json`](config/theme_delivery.json)（定义 `primary_theme`、`builtin_themes`、`build_orientation`、`allow_runtime_download`、`cdn_base_url` 与三套风格的独立 `source_url` / `landscape_zip` / `portrait_zip`）；
+  - 升级 `tools/sync_art_to_unity.py`（按配置物理裁剪本地包并彻底清理空主题目录、九宫格边界仅针对实际同步文件生成）、`tools/build_cdn_bundles.py`（即使单主题出包也始终从 `art/` 源仓为全部 3 套风格产出独立横/竖屏远端 zip 包，包括含 9 屏完整横屏 UI 的 22.25 MiB `remote-theme-dao_q.zip`，并生成带精确字节与 SHA-256 的 `StreamingAssets/theme_delivery.json`）与 `tools/build_client.ps1`（默认直读 `config/theme_delivery.json`，支持 `-GameTheme`/`-Orientation`/`-CdnBaseUrl` 覆盖）；
+  - 升级 `LingfuRemoteAssetLoader.cs`（零第三方依赖标准库 `ZipArchive` 解析、SHA-256 校验、本地持久化缓存、九宫格边界与 `layout.json` 热注入）、`LingfuThemeResolver.cs`（`ApplyDeliveryConfig` + 优先解析运行时拉取精灵/布局）与 `LingfuGameApp.cs`（`RequestSwitchTheme` 切非内置风格时展示进度并自动拉包热切）；
+  - 实跑 Unity `7000.0.0a23` 双轮严格 `SelfCheck` 均 `ExitCode=0` / `ok: true`：单主题 `-GameTheme coc_cartoon` 出包本地仅留 `coc_cartoon`（2 图集 229 精灵、91/91 九宫格、`core-boot = 2.568 MiB`）且 `theme_remote_zip_install_ok: true`（实测对真实 `remote-theme-native.zip` 做 SHA-256 校验 → 解包注入 → 热切换非内置主题通过）；恢复 `-GameTheme all` 同样 `ok: true`（6 图集 724 精灵、111/111 九宫格）。
 - [x] **无图先重做定稿 + 横/竖屏两套独立 UI + 每 UI 独立锚点契约 + `-Orientation` 物理裁剪（2026-12-29 终验全绿）**：
   - 全量产出三风格共 **7 套原生竖屏商业 UI 母图**（`dao_q` 含 `hall`/`battle_hud`/`modes`，`coc_cartoon` 与 `native` 含 `hall`/`battle_hud`；全屏 `1088×1920 -> 1080×1920`、透明浮窗 `960×1568` 四角 `alpha == 0`；均经本地已登录 Codex `gpt-image-2.6-sunburst`/`max` 生成并落盘 `.generation.json` 回执），7/7 同源拆件 `staticMaxDiff == 0` 并逐张目检通过；
   - 升级 `tools/slice_ui_master_1to1.py` 为全量 22 套布局（15 横屏 + 7 竖屏）输出**每 UI 独立锚点契约**（`orientation`、`rootAnchorPreset/Min/Max/Pivot`、`safeAreaZone` 与逐节点 `anchorPreset`/`anchorMin`/`anchorMax`/`pivot`/`safeAreaBound`）并双写 `layout.<orientation>.json`；客户端由 `LingfuUi1to1Kit.PlaceWithExplicitAnchor` 精确整像素落位并自适应 16:9/16:10/21:9/9:16/9:19.5/折叠屏；

@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ART_DIR = ROOT / "art"
 CLIENT_ART_DIR = ROOT / "client" / "Assets" / "Art"
 STREAMING_DIR = ROOT / "client" / "Assets" / "StreamingAssets"
+DEFAULT_THEME_CONFIG = ROOT / "config" / "theme_delivery.json"
 
 ALL_THEMES = ("dao_q", "coc_cartoon", "native")
 
@@ -63,7 +64,7 @@ def copy_if_changed(src: Path, dst: Path) -> tuple[bool, int]:
     return True, sz
 
 
-def emit_nine_slice_borders() -> int:
+def emit_nine_slice_borders(expected_rels: set[str]) -> int:
     src_manifest = ART_DIR / "ui" / "controls" / "manifest.json"
     borders = []
     seen = set()
@@ -77,7 +78,7 @@ def emit_nine_slice_borders() -> int:
                 if len(bp) != 4:
                     continue
                 fname = Path(v["file"]).name
-                if fname in seen:
+                if f"ui/controls/{fname}" not in expected_rels or fname in seen:
                     continue
                 seen.add(fname)
                 borders.append({
@@ -96,8 +97,9 @@ def emit_nine_slice_borders() -> int:
             for sl in ldata.get("slices", []):
                 sb = sl.get("sliceBorder") or []
                 if len(sb) == 4 and any(v > 0 for v in sb):
+                    rel_check = f"ui/master1to1/{sid}/slices/{Path(sl['file']).name}"
                     key = f"master1to1/{sid}/slices/{Path(sl['file']).name}"
-                    if key in seen:
+                    if rel_check not in expected_rels or key in seen:
                         continue
                     seen.add(key)
                     borders.append({
@@ -107,7 +109,7 @@ def emit_nine_slice_borders() -> int:
                         "r": float(sb[2]),
                         "t": float(sb[3]),
                     })
-    # Also include 9-slice borders from multi-theme landscape & portrait 1:1 layout.json slices
+    # Also include 9-slice borders from synced multi-theme landscape & portrait 1:1 layout.json slices
     themes_root = ART_DIR / "themes"
     if themes_root.exists():
         theme_layouts = list(themes_root.glob("*/ui/*/layout.json")) + list(themes_root.glob("*/ui/*/*/layout.json"))
@@ -118,7 +120,7 @@ def emit_nine_slice_borders() -> int:
                 sb = sl.get("sliceBorder") or []
                 if len(sb) == 4 and any(v > 0 for v in sb):
                     key = f"{rel_dir}/slices/{Path(sl['file']).name}"
-                    if key in seen:
+                    if key not in expected_rels or key in seen:
                         continue
                     seen.add(key)
                     borders.append({
@@ -134,13 +136,49 @@ def emit_nine_slice_borders() -> int:
     return len(borders)
 
 
+def load_delivery_config(config_path: Path) -> dict:
+    if config_path.exists():
+        return json.loads(config_path.read_text(encoding="utf-8"))
+    return {
+        "primary_theme": "dao_q",
+        "builtin_themes": list(ALL_THEMES),
+        "build_orientation": "both",
+        "allow_runtime_download": True,
+        "cdn_base_url": "https://cdn.example.com/lingfuduiyi",
+    }
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Sync art submodule into client/Assets/Art with -GameTheme & -Orientation physical pruning")
-    parser.add_argument("--theme", choices=["all", *ALL_THEMES], default="all", help="Build theme (single-theme builds physically prune other themes)")
-    parser.add_argument("--orientation", choices=["both", "landscape", "portrait"], default="both", help="UI orientation (single-orientation builds physically prune unused orientation shells)")
+    parser = argparse.ArgumentParser(description="Sync art submodule into client/Assets/Art with config-driven -GameTheme & -Orientation physical pruning")
+    parser.add_argument("--config", type=Path, default=DEFAULT_THEME_CONFIG, help="Path to theme_delivery.json")
+    parser.add_argument("--theme", choices=["", "all", *ALL_THEMES], default="", help="Override primary/builtin theme (empty reads config/theme_delivery.json)")
+    parser.add_argument("--orientation", choices=["", "both", "landscape", "portrait"], default="", help="Override UI orientation (empty reads config/theme_delivery.json)")
     args = parser.parse_args()
-    active_theme = args.theme
-    active_orientation = args.orientation
+
+    cfg = load_delivery_config(args.config)
+    if args.theme == "all":
+        primary_theme = cfg.get("primary_theme", "dao_q")
+        if primary_theme not in ALL_THEMES:
+            primary_theme = "dao_q"
+        builtin_themes = list(ALL_THEMES)
+        active_theme = "all"
+    elif args.theme in ALL_THEMES:
+        primary_theme = args.theme
+        builtin_themes = [args.theme]
+        active_theme = args.theme
+    else:
+        primary_theme = cfg.get("primary_theme", "dao_q")
+        if primary_theme not in ALL_THEMES:
+            primary_theme = "dao_q"
+        raw_builtins = [t for t in (cfg.get("builtin_themes") or [primary_theme]) if t in ALL_THEMES]
+        if primary_theme not in raw_builtins:
+            raw_builtins.insert(0, primary_theme)
+        builtin_themes = raw_builtins
+        active_theme = "all" if len(builtin_themes) == len(ALL_THEMES) else primary_theme
+
+    active_orientation = args.orientation or cfg.get("build_orientation", "both")
+    if active_orientation not in ("both", "landscape", "portrait"):
+        active_orientation = "both"
 
     if not ART_DIR.exists():
         raise SystemExit(f"Missing art submodule: {ART_DIR}")
@@ -152,6 +190,7 @@ def main() -> None:
     removed = 0
     total_bytes = 0
     expected_rels: set[str] = {"ui/controls/nine_slice_borders.json", "art_sync_manifest.json"}
+    builtin_set = set(builtin_themes)
 
     for sub in SYNC_SUBDIRS:
         sdir = ART_DIR / sub
@@ -167,7 +206,7 @@ def main() -> None:
             rel = p.relative_to(ART_DIR).as_posix()
             if sub == "themes":
                 parts = rel.split("/")
-                if active_theme != "all" and len(parts) >= 2 and parts[1] != active_theme:
+                if len(parts) >= 2 and parts[1] not in builtin_set:
                     continue
                 if active_orientation == "landscape" and "/ui/portrait/" in rel:
                     continue
@@ -180,37 +219,38 @@ def main() -> None:
             total_bytes += sz
             synced.append({"path": rel, "bytes": sz, "sha256": sha256_file(CLIENT_ART_DIR / rel)})
 
-    # Remove stale synced files & pruned theme directories (including orphan dir .meta files)
+    # Remove stale synced files & pruned theme directories (clean bottom-up pass including orphan dir .meta)
     for sub in SYNC_SUBDIRS:
         dst_sub = CLIENT_ART_DIR / sub
         if not dst_sub.exists():
             continue
         for p in sorted(dst_sub.rglob("*"), reverse=True):
-            if p.is_dir():
-                if not any(p.iterdir()):
-                    p.rmdir()
-                    dir_meta = p.with_name(p.name + ".meta")
-                    if dir_meta.exists():
-                        dir_meta.unlink()
-                continue
-            if p.suffix == ".meta":
-                target = p.with_suffix("")
-                if not target.exists():
+            if p.is_file() and p.suffix != ".meta":
+                rel = p.relative_to(CLIENT_ART_DIR).as_posix()
+                if rel not in expected_rels:
                     p.unlink()
-                continue
-            rel = p.relative_to(CLIENT_ART_DIR).as_posix()
-            if rel not in expected_rels:
-                p.unlink()
-                removed += 1
-        # Second pass to clean any directory that became empty after orphan .meta cleanup
-        for p in sorted(dst_sub.rglob("*"), reverse=True):
-            if p.is_dir() and not any(p.iterdir()):
-                p.rmdir()
-                dir_meta = p.with_name(p.name + ".meta")
-                if dir_meta.exists():
-                    dir_meta.unlink()
+                    removed += 1
+                    fmeta = p.with_name(p.name + ".meta")
+                    if fmeta.exists():
+                        fmeta.unlink()
+        for _ in range(6):
+            cleaned_any = False
+            for p in sorted(dst_sub.rglob("*"), reverse=True):
+                if p.is_file() and p.suffix == ".meta":
+                    target = p.with_suffix("")
+                    if not target.exists():
+                        p.unlink()
+                        cleaned_any = True
+                elif p.is_dir() and not any(p.iterdir()):
+                    p.rmdir()
+                    dmeta = p.with_name(p.name + ".meta")
+                    if dmeta.exists():
+                        dmeta.unlink()
+                    cleaned_any = True
+            if not cleaned_any:
+                break
 
-    ns_count = emit_nine_slice_borders()
+    ns_count = emit_nine_slice_borders(expected_rels)
     manifest = {
         "schema": "lingfuduiyi.unity-art-sync.v3",
         "build_theme": active_theme,
@@ -227,10 +267,19 @@ def main() -> None:
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     (STREAMING_DIR / "build_theme.json").write_text(
-        json.dumps({"build_theme": active_theme, "build_orientation": active_orientation}, ensure_ascii=False, indent=2) + "\n",
+        json.dumps(
+            {
+                "build_theme": active_theme,
+                "primary_theme": primary_theme,
+                "builtin_themes": builtin_themes,
+                "build_orientation": active_orientation,
+            },
+            ensure_ascii=False,
+            indent=2,
+        ) + "\n",
         encoding="utf-8",
     )
-    print(f"SYNC_OK theme={active_theme} orientation={active_orientation} files={len(synced)} copied={copied} removed={removed} size={manifest['total_mib']}MiB nine_slice={ns_count}")
+    print(f"SYNC_OK theme={active_theme} primary={primary_theme} builtin={','.join(builtin_themes)} orientation={active_orientation} files={len(synced)} copied={copied} removed={removed} size={manifest['total_mib']}MiB nine_slice={ns_count}")
 
 
 if __name__ == "__main__":

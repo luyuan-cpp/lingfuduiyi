@@ -25,7 +25,7 @@
 2. **45 秒零说教非阻断互动新手引导**：
    - 严禁灰屏锁死与大段弹窗说教；首局实战中通过**非阻断浮层气泡 + 目标高亮箭头** 45 秒内自然走完 4 步（① 点击灵符出牌 → ② 化劲守势触发破绽 → ③ 英雄技能/五行合体爆发 → ④ 结束回合与休闲变体入口），全程右上角常驻 **「老玩家跳过引导」**，完成后持久化 `PlayerPrefs`/云存档永不重复打扰，并支持设置按钮随时重温。
 3. **一端三风格架构（UI + 角色 + 地图三版本可切换 + 横/竖屏两套独立 UI + 每 UI 独立锚点契约 + 构建标志物理裁剪）**：
-   - **玩法、数值、碰撞/棋盘规则与联机协议 100% 共用**，三套独立视觉风格归档于 `art/themes/<dao_q|coc_cartoon|native>/{ui/landscape, ui/portrait, characters, boards}/` 并支持运行时 `IThemeAssetResolver` 逻辑键切肤、横/竖屏双画布切换与打包期 `-GameTheme dao_q|coc_cartoon|native|all` + `-Orientation landscape|portrait|both` 物理裁剪（单风格/单朝向小游戏首包严格 ≤ 4 MiB）：
+   - **玩法、数值、碰撞/棋盘规则与联机协议 100% 共用**，三套独立视觉风格归档于 `art/themes/<dao_q|coc_cartoon|native>/{ui/landscape, ui/portrait, characters, boards}/`，统一由 **`config/theme_delivery.json`** 驱动出包与切换（不再把三套全塞进同一本地包）：出包时按配置的 `primary_theme`/`builtin_themes`（或 `-GameTheme dao_q|coc_cartoon|native|all` + `-Orientation landscape|portrait|both`）仅将优先版本物理内置进本地包（首包严格 ≤ 4 MiB），同时由 `tools/build_cdn_bundles.py` 从 `art/` 为三套风格各自生成独立横/竖屏远端 zip 源包并写入 `StreamingAssets/theme_delivery.json`（含专属 `source_url`/CDN 地址、字节数与 SHA-256）；玩家运行时切到非内置版本时，由 `LingfuRemoteAssetLoader.EnsureThemeDownloaded` 按配置从对应源拉取、校验 SHA-256、解压缓存并热注入 `LingfuThemeResolver` 实现无缝切换：
      - **`dao_q`**：道家 Q 版新春国风（朱砂/鎏金/青玉/宣纸/飞檐灯笼）；
      - **`coc_cartoon`**：欧美明亮卡通奇幻风（高饱和日景、粗轮廓 Q 比例、暖木石砖草地与立体圆角按钮，100% 原创无侵权）；
      - **`native`**：青瓷星澜轻奢仙侠风（冰裂青瓷/琉璃月白/星砂鎏金/悬空星坛，与 `dao_q` 暖金节庆风形成鲜明视觉反差）。

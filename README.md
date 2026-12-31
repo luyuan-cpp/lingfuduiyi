@@ -48,7 +48,9 @@ python ./tools/balance_monte_carlo.py
 - **无图先重做定稿 + 横竖屏分开制作 + 每 UI 显式锚点契约**：
   - 严禁横屏硬缩充当竖屏！横屏独立 `1920×1080`（浮窗 `1680×944`，`layout.landscape.json`）、竖屏独立 `1080×1920`（浮窗 `960×1568`，`layout.portrait.json`），两套独立 `CanvasScaler`（`scale=1.000`）共用同一风格的 `SpriteAtlas V2` 图标图集（图标零重复占包体）；
   - 每个 UI 面板与控件均显式声明 `anchorMin`/`anchorMax`/`pivot`/`safeAreaZone`（全屏遮罩 `StretchFull`、顶栏 `TopCenter`/`TopStretch` 避让刘海与小游戏胶囊、角落按钮 `TopLeft`/`TopRight`、底栏/手牌槽 `BottomCenter` 避让 HomeBar、浮窗 `MiddleCenter` 内部相对左上 `(0,1)` 整像素落位），适配 16:9 / 16:10 / 21:9 与 9:16 / 9:19.5 / 折叠屏。
-- **构建标志按风格与朝向物理裁剪（守护小游戏首包 ≤ 4 MiB）**：支持 `-GameTheme dao_q|coc_cartoon|native|all` 与 `-Orientation landscape|portrait|both`（对应宏 `GAME_THEME_*` / `GAME_ORIENTATION_*`），单风格/单朝向打包时其余资源物理不进包。
+- **配置驱动分源出包 + 运行时按需拉包切换（拒绝三套全塞一个包，守护首包 ≤ 4 MiB）**：
+  - 由 [`config/theme_delivery.json`](config/theme_delivery.json) 统一控制 `primary_theme`（出包优先版本，如 `dao_q` 或 `coc_cartoon`）、`builtin_themes`（仅内置该优先版本）、`cdn_base_url` 与各风格专属 `source_url`；出包时 `tools/sync_art_to_unity.py` 物理裁剪其余两套不进本地包，`tools/build_cdn_bundles.py` 始终从 `art/` 为全部三套风格生成独立横/竖屏远端 zip 包并落盘 `StreamingAssets/theme_delivery.json`（含大小与 SHA-256）；
+  - 玩家运行时点击切换至非内置风格时，`LingfuRemoteAssetLoader.EnsureThemeDownloaded` 自动按配置从对应源拉取该风格的 zip 包 → 校验 SHA-256 → 解压缓存（保留九宫格边界与每 UI 锚点）→ 热注册至 `LingfuThemeResolver` 无缝切换；命令行亦可随时通过 `-GameTheme dao_q|coc_cartoon|native|all`、`-Orientation landscape|portrait|both` 与 `-CdnBaseUrl` 临时覆盖配置。
 - **`xuanming-ui-1to1-fidelity` + `SpriteAtlas V2` 图集 Icon 模式**：全部 UI 图标、按钮、页签与九宫格切片按风格合批进 `Atlas_UI_Common_<theme>.spriteatlasv2` 与 `Atlas_Icons_<theme>.spriteatlasv2`（`Padding >= 4px`、`Allow Rotation = Off`、`Tight Packing = Off`、关 Mipmap、运行时统一经 `SpriteAtlas.GetSprite(key)` 读取）；全套横/竖屏实机截屏 `staticMaxDiff == 0`。
 
 ## 「凭什么玩我们」三大独创特色与 45 秒零说教互动引导
@@ -62,10 +64,13 @@ python ./tools/balance_monte_carlo.py
 
 1. 用 **Unity 7000（7000.0.0a22 / 7000.0.0a23 + URP 17.7.0）** 打开 `client/` 目录，或配置 `$env:UNITY_EDITOR_PATH` 使用批处理脚本一键执行：
    ```powershell
+   # 按 config/theme_delivery.json 配置的优先版本一键出包（仅内置该优先版本，另两套自动生成远端按需拉取包）
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target Windows64
+   # 或命令行临时指定优先版本/朝向/CDN 源地址
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target WebGL -GameTheme dao_q -Orientation portrait -CdnBaseUrl "https://cdn.example.com/lingfuduiyi"
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target Windows64 -GameTheme coc_cartoon -Orientation landscape
    powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target SelfCheck -GameTheme all -Orientation both
    powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target CaptureFidelity -GameTheme all -Orientation both
-   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target WebGL -GameTheme dao_q -Orientation portrait
-   powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_client.ps1 -Target Windows64 -GameTheme coc_cartoon -Orientation landscape
    ```
 2. `Assets/Editor/LingfuArtAssetPostprocessor.cs` 自动应用全部 79 项九宫格边距与平台压缩策略，`LingfuUiSpriteAtlasPrebuild.cs` 自动烘焙分风格 `SpriteAtlas V2`。
 3. 菜单 **`灵符对弈 / 1. 扫描 Assets/Art 并生成 1:1 商业 UI 主场景与自检`** 生成 `Assets/Resources/LingfuArtRegistry.asset`、`Assets/Scenes/LingfuMain.unity` 与 `IntegrationReports/unity_batch_verification.json`；菜单 **`2. 1:1 离屏视觉还原截屏校验 (1920x1080)`** 导出全 9 屏真机 1920×1080 截屏。
